@@ -1699,6 +1699,72 @@ async function _gmiauRunQpdf(args, inputBytes) {
 // allowed (so the user can print working copies); accessibility allowed
 // (screen readers + assistive tech). Caller passes through the bytes
 // untouched if neither password is set.
+// Repair a PDF pdf-lib cannot merge (RB 2026-10-29): qpdf takes off any
+// encryption that needs no password and rewrites every stream it can decode
+// with a standard wrapper. "Unknown compression method in flate stream" was
+// the symptom: scanner and Word output that viewers tolerate and pdf-lib not.
+window.gmiauRepairPdfBytes = async function(bytes){
+  return await _gmiauRunQpdf(['--decrypt', '--recompress-flate', '--object-streams=disable',
+                              '/in.pdf', '/out.pdf'], bytes);
+};
+// pdf-lib only decodes a page's content when the PDF is SAVED, so a damaged
+// document used to fail the whole build at the very end, unnamed. Saving each
+// document once on its own first finds it while we still know which it is.
+window.gmiauCheckPdf = async function(doc){
+  const probe = await PDFLib.PDFDocument.create();
+  const embs = await probe.embedPages(doc.getPages());
+  embs.forEach(e => probe.addPage([e.width || 10, e.height || 10]).drawPage(e));
+  await probe.save();
+  return doc;
+};
+window.gmiauRescued = [];
+window.gmiauRescuePdf = async function(file, title, err, onStatus){
+  const name = String(title || (file && file.name) || 'a document');
+  if (!file || !file.arrayBuffer) throw err;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const works = async (doc) => { await window.gmiauCheckPdf(doc); return doc; };
+  onStatus && onStatus('Repairing ' + name + '\u2026');
+  try {
+    const doc = await works(await PDFLib.PDFDocument.load(await window.gmiauRepairPdfBytes(bytes), { ignoreEncryption: true }));
+    window.gmiauRescued.push({ name, how: 'repaired' });
+    return doc;
+  } catch (e) { console.warn('[bundle-builder] qpdf repair failed for', name, e); }
+  // pdf.js reads damaged streams leniently: draw each page and keep it as an
+  // image page of the same size. The text is no longer selectable.
+  try {
+    onStatus && onStatus('Rebuilding ' + name + ' from page images\u2026');
+    const jp = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
+    const out = await PDFLib.PDFDocument.create();
+    for (let i = 1; i <= jp.numPages; i++){
+      const pg = await jp.getPage(i);
+      const v1 = pg.getViewport({ scale: 1 }), v = pg.getViewport({ scale: 2.5 });
+      const c = document.createElement('canvas');
+      c.width = Math.ceil(v.width); c.height = Math.ceil(v.height);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      await pg.render({ canvasContext: g, viewport: v }).promise;
+      const img = await out.embedJpg(c.toDataURL('image/jpeg', 0.92));
+      out.addPage([v1.width, v1.height]).drawImage(img, { x: 0, y: 0, width: v1.width, height: v1.height });
+      c.width = c.height = 0;
+    }
+    window.gmiauRescued.push({ name, how: 'images' });
+    return await works(out);
+  } catch (e) {
+    console.warn('[bundle-builder] image rebuild failed for', name, e);
+    throw new Error(name + ' could not be read (' + ((err && err.message) || e.message)
+      + '). Open it, save or print it to PDF again, and add it back.');
+  }
+};
+window.gmiauRescueReport = function(){
+  const r = window.gmiauRescued.splice(0);
+  if (!r.length) return;
+  const rep = r.filter(x => x.how === 'repaired').map(x => x.name);
+  const img = r.filter(x => x.how === 'images').map(x => x.name);
+  setTimeout(() => alert('Bundle ready, but ' + r.length + ' document' + (r.length === 1 ? ' was' : 's were')
+    + ' damaged and had to be fixed:\n\n'
+    + (rep.length ? 'Repaired, nothing lost:\n  ' + rep.join('\n  ') + '\n\n' : '')
+    + (img.length ? 'Rebuilt from page images (check them; the text is not searchable, so tick OCR if it must be):\n  '
+                    + img.join('\n  ') + '\n' : '')), 50);
+};
 window.gmiauLockPdfBytes = async function(bytes, userPass, ownerPass) {
   const u = String(userPass || '').trim();
   const o = String(ownerPass || '').trim();
@@ -6787,9 +6853,16 @@ async function buildBundle(){
       // bookmark/index page indices are unchanged. Note: re-rendering via
       // embedPage drops any interactive annotations in the source (fine for the
       // scanned/static docs a bundle carries).
-      const srcPages=pdf.getPages();
+      let srcPages=pdf.getPages();
       _mergedPages += srcPages.length;
-      const embs=await finalDoc.embedPages(srcPages);
+      let embs;
+      try{ await window.gmiauCheckPdf(pdf); embs=await finalDoc.embedPages(srcPages); }
+      catch(_embErr){
+        // A damaged or locked PDF (RB 2026-10-29): repair it, else rebuild it
+        // from page images, and say which document it was either way.
+        srcPages=(await window.gmiauRescuePdf(doc.file, doc.cleanTitle||doc.rawName, _embErr, setStatus)).getPages();
+        embs=await finalDoc.embedPages(srcPages);
+      }
       for(let i=0;i<embs.length;i++){
         const ep=embs[i];
         const rot=(((srcPages[i].getRotation().angle||0)%360)+360)%360;
@@ -6872,6 +6945,7 @@ async function buildBundle(){
     setTimeout(()=>URL.revokeObjectURL(url),15000);
 
     setStatus(`✓  Bundle ready: ${docOrder.length} documents, ${finalDoc.getPageCount()} pages`,'ok');
+    window.gmiauRescueReport && window.gmiauRescueReport();
 
     // Auto-download a JSON backup (session + embedded source PDFs) alongside the
     // bundle so it can always be reopened and regenerated. Non-blocking, a
@@ -9133,9 +9207,16 @@ async function buildBundle(){
       // bookmark/index page indices are unchanged. Note: re-rendering via
       // embedPage drops any interactive annotations in the source (fine for the
       // scanned/static docs a bundle carries).
-      const srcPages=pdf.getPages();
+      let srcPages=pdf.getPages();
       _mergedPages += srcPages.length;
-      const embs=await finalDoc.embedPages(srcPages);
+      let embs;
+      try{ await window.gmiauCheckPdf(pdf); embs=await finalDoc.embedPages(srcPages); }
+      catch(_embErr){
+        // A damaged or locked PDF (RB 2026-10-29): repair it, else rebuild it
+        // from page images, and say which document it was either way.
+        srcPages=(await window.gmiauRescuePdf(doc.file, doc.cleanTitle||doc.rawName, _embErr, setStatus)).getPages();
+        embs=await finalDoc.embedPages(srcPages);
+      }
       for(let i=0;i<embs.length;i++){
         const ep=embs[i];
         const rot=(((srcPages[i].getRotation().angle||0)%360)+360)%360;
@@ -9226,6 +9307,7 @@ async function buildBundle(){
     setTimeout(()=>URL.revokeObjectURL(url),15000);
 
     setStatus(`✓  Bundle ready: ${docOrder.length} documents, ${finalDoc.getPageCount()} pages`,'ok');
+    window.gmiauRescueReport && window.gmiauRescueReport();
 
     // Auto-download a JSON backup (session + embedded source PDFs) alongside the
     // bundle so it can always be reopened and regenerated. Non-blocking, a
@@ -11415,9 +11497,16 @@ async function buildBundle(){
       // bookmark/index page indices are unchanged. Note: re-rendering via
       // embedPage drops any interactive annotations in the source (fine for the
       // scanned/static docs a bundle carries).
-      const srcPages=pdf.getPages();
+      let srcPages=pdf.getPages();
       _mergedPages += srcPages.length;
-      const embs=await finalDoc.embedPages(srcPages);
+      let embs;
+      try{ await window.gmiauCheckPdf(pdf); embs=await finalDoc.embedPages(srcPages); }
+      catch(_embErr){
+        // A damaged or locked PDF (RB 2026-10-29): repair it, else rebuild it
+        // from page images, and say which document it was either way.
+        srcPages=(await window.gmiauRescuePdf(doc.file, doc.cleanTitle||doc.rawName, _embErr, setStatus)).getPages();
+        embs=await finalDoc.embedPages(srcPages);
+      }
       for(let i=0;i<embs.length;i++){
         const ep=embs[i];
         const rot=(((srcPages[i].getRotation().angle||0)%360)+360)%360;
@@ -11509,6 +11598,7 @@ async function buildBundle(){
     setTimeout(()=>URL.revokeObjectURL(url),15000);
 
     setStatus(`✓  Bundle ready: ${docOrder.length} documents, ${finalDoc.getPageCount()} pages`,'ok');
+    window.gmiauRescueReport && window.gmiauRescueReport();
 
   }catch(err){
     console.error(err);
@@ -13472,9 +13562,16 @@ async function buildBundle(){
       // bookmark/index page indices are unchanged. Note: re-rendering via
       // embedPage drops any interactive annotations in the source (fine for the
       // scanned/static docs a bundle carries).
-      const srcPages=pdf.getPages();
+      let srcPages=pdf.getPages();
       _mergedPages += srcPages.length;
-      const embs=await finalDoc.embedPages(srcPages);
+      let embs;
+      try{ await window.gmiauCheckPdf(pdf); embs=await finalDoc.embedPages(srcPages); }
+      catch(_embErr){
+        // A damaged or locked PDF (RB 2026-10-29): repair it, else rebuild it
+        // from page images, and say which document it was either way.
+        srcPages=(await window.gmiauRescuePdf(doc.file, doc.cleanTitle||doc.rawName, _embErr, setStatus)).getPages();
+        embs=await finalDoc.embedPages(srcPages);
+      }
       for(let i=0;i<embs.length;i++){
         const ep=embs[i];
         const rot=(((srcPages[i].getRotation().angle||0)%360)+360)%360;
@@ -13553,6 +13650,7 @@ async function buildBundle(){
     setTimeout(()=>URL.revokeObjectURL(url),15000);
 
     setStatus(`✓  Bundle ready: ${docOrder.length} documents, ${finalDoc.getPageCount()} pages`,'ok');
+    window.gmiauRescueReport && window.gmiauRescueReport();
 
   }catch(err){
     console.error(err);
