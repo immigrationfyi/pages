@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en"><head><script data-ifyi-prefs>
+try{var L=localStorage;
+  // Colour scheme follows the device, always. A stored choice from the old
+  // Settings tab would otherwise pin a returning visitor to one scheme.
+  L.removeItem('ifyi_theme'); L.removeItem('ifyi_mode_pref');
+  L.setItem('ifyi_app_font_size','20');
+  // Default both tabs to shown, but only when nothing is stored. The flags
+  // live in the One Config File and are settable in the Config tab, so an
+  // explicit choice there has to survive a reload.
+  if(L.getItem('ifyi_hide_guide_tab')==null) L.setItem('ifyi_hide_guide_tab','0');
+  if(L.getItem('ifyi_hide_config_tab')==null) L.setItem('ifyi_hide_config_tab','0');
+}catch(e){}
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Update | Immigration.FYI</title>
+<meta name="description" content="Draft a short, polite email to the Home Office to chase an update on your asylum claim or immigration application.">
+
+
+
+<style>
+ :root{--bg:#0d2d40;--lime:#8bd026;--lime-d:#6fa81e;--ink:#11202b;--mut:#5b6b7a;--line:#d7dee6;--card:#fff}
+ *{box-sizing:border-box}
+ body{margin:0;font:15px/1.55 -apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:#eef2f5}
+ header{background:var(--bg);color:#fff;padding:.7rem 1rem;display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+ .brand{font-weight:700}.brand b{color:var(--lime)}
+ header .sp{flex:1}.status{font-size:.82rem;color:var(--lime)}
+ header button{background:var(--lime);color:var(--bg);border:none;border-radius:7px;padding:.45rem .9rem;font-weight:700;cursor:pointer}
+ header button.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.3)}
+ header button:disabled{opacity:.45;cursor:not-allowed}
+ main{max-width:50rem;margin:1rem auto;padding:0 1rem 3rem}
+ .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem 1.2rem;margin:.8rem 0}
+ h1{font-size:1.2rem;margin:.2rem 0}.lede{color:var(--mut);font-size:.92rem;margin:.3rem 0 0}
+ h2{font-size:1rem;margin:.2rem 0 .7rem;color:var(--bg);border-bottom:2px solid var(--lime);padding-bottom:.25rem}
+ label{display:block;font-size:.8rem;color:var(--mut);margin:.5rem 0 .15rem;font-weight:600}
+ input,textarea,select{width:100%;padding:.45rem .55rem;border:1px solid var(--line);border-radius:7px;font:inherit}
+ textarea{min-height:3.4rem;resize:vertical}
+ .row{display:flex;gap:1rem;flex-wrap:wrap}.half{flex:1;min-width:13rem}.third{flex:1;min-width:8.5rem}
+ .hint{font-size:.76rem;color:var(--mut);margin:.1rem 0 0;font-weight:400}
+ .disc{background:#fff8e6;border:1px solid #e9d8a6;color:#6b5618;border-radius:9px;padding:.6rem .8rem;font-size:.85rem;margin:.8rem 0}
+ .preview{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--lime);border-radius:9px;padding:.9rem 1.1rem;font:14px/1.55 -apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);margin:.4rem 0 0}
+ .preview p{margin:.55rem 0}.preview u{text-decoration:underline}.preview strong{font-weight:700}
+ .to{font-size:.85rem;color:var(--mut);margin:.2rem 0 .6rem}.to b{color:var(--ink);overflow-wrap:anywhere}
+ footer{max-width:50rem;margin:0 auto 3rem;padding:0 1rem;color:var(--mut);font-size:.78rem}
+</style><style data-ifyi-shell>
+.ifyi-topbar,.ifyi-topbar *:not(svg *){all:revert!important;box-sizing:border-box!important}
+.ifyi-topbar{display:flex!important;align-items:center!important;gap:14px!important;margin:0!important;padding:12px 20px!important;
+  position:sticky!important;top:0!important;z-index:900!important;width:100%!important;
+  background:var(--surf2)!important;color:var(--text)!important;
+  border:0!important;border-bottom:1px solid var(--border)!important;
+  font:400 17px/1.55 Arial,Helvetica,sans-serif!important;
+  letter-spacing:normal!important;text-transform:none!important;text-align:left!important}
+.ifyi-topbar a.ifyi-brand{display:flex!important;align-items:center!important;gap:10px!important;margin:0!important;padding:0!important;
+  color:var(--text)!important;background:none!important;border:0!important;text-decoration:none!important;
+  font:700 1.02rem/1.3 Arial,Helvetica,sans-serif!important}
+.ifyi-topbar .ifyi-backbtn{display:inline-block!important;margin:0 0 0 -4px!important;
+  padding:4px 6px!important;background:transparent!important;color:var(--muted)!important;
+  border:0!important;border-radius:6px!important;
+  font:400 1.05rem/1 Arial,Helvetica,sans-serif!important;cursor:pointer!important;
+  width:auto!important;height:auto!important;box-shadow:none!important}
+.ifyi-topbar .ifyi-backbtn:hover{background:var(--accent-dim)!important;color:var(--text)!important}
+.ifyi-topbar .ifyi-backbtn[hidden]{display:none!important}
+.ifyi-topbar a.ifyi-brand img.ifyi-glyph{display:block!important;width:24px!important;
+  height:24px!important;margin:0!important;padding:0!important;border:0!important;
+  border-radius:6px!important;background:none!important}
+.ifyi-topbar a.ifyi-brand svg{display:block!important;width:26px!important;height:26px!important;margin:0!important;
+  padding:0!important;border:0!important;border-radius:0!important;background:none!important}
+/* The chevron was invisible but still 36px wide (RB 2026-10-26): all:revert
+   wiped its shapes' geometry (width, height, rx and d are CSS properties too),
+   hence :not(svg *) above, and its fill and stroke, which reference theme
+   variables an attribute can't hold, so they are set here. */
+.ifyi-topbar a.ifyi-brand svg rect{fill:var(--accent)!important}
+.ifyi-topbar a.ifyi-brand svg path{fill:none!important;stroke:var(--accent-btn-text)!important;
+  stroke-width:7px!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+.ifyi-topbar .ifyi-toolname{display:inline-block!important;margin:0!important;
+  padding:0!important;background:none!important;border:0!important;
+  color:var(--dim)!important;font:600 1.02rem/1.3 Arial,Helvetica,sans-serif!important;
+  white-space:nowrap!important}
+.ifyi-topbar .ifyi-toolname::before{content:"·";margin-right:14px;color:var(--muted)}
+/* One dropdown in the Tools idiom, pills retired (RB 2026-07-26: the row of
+   three read as mess). The ACTIVE page wears the house square inside it. */
+.ifyi-topbar .ifyi-sisters{position:relative!important;display:inline-block!important;
+  margin:0 0 0 14px!important;padding:0!important;background:none!important}
+.ifyi-topbar .ifyi-sisters>button.ifyi-toolname{display:inline-block!important;
+  margin:0!important;padding:2px 6px!important;background:transparent!important;
+  border:0!important;border-radius:6px!important;cursor:pointer!important}
+.ifyi-topbar .ifyi-sisters>button.ifyi-toolname:hover{background:var(--accent-dim)!important}
+.ifyi-topbar .ifyi-sisters .caret{margin-left:7px;color:var(--muted);font-size:.7em}
+.ifyi-topbar .ifyi-sisters>div{position:absolute!important;left:0!important;
+  top:calc(100% + 8px)!important;display:none!important;min-width:200px!important;
+  margin:0!important;padding:6px!important;background:var(--surf)!important;
+  border:1px solid var(--border)!important;border-radius:10px!important;
+  box-shadow:0 6px 22px rgba(0,0,0,.25)!important;z-index:950!important}
+.ifyi-topbar .ifyi-sisters.open>div{display:block!important}
+.ifyi-topbar .ifyi-sisters>div a{display:block!important;margin:0!important;
+  padding:8px 11px!important;background:none!important;border:0!important;
+  border-radius:7px!important;text-decoration:none!important;color:var(--text)!important;
+  font:400 .85rem/1.2 Arial,Helvetica,sans-serif!important}
+.ifyi-topbar .ifyi-sisters>div a:hover{background:var(--accent-dim)!important}
+.ifyi-topbar .ifyi-sisters>div a.on{font-weight:600!important}
+.ifyi-topbar .ifyi-sisters>div a.on::before{content:"■";margin-right:7px;
+  color:var(--accent);font-size:.72em}
+.ifyi-topbar .ifyi-sp{flex:1 1 auto!important;display:block!important;margin:0!important;padding:0!important;background:none!important}
+.ifyi-topbar .ifyi-tr{position:relative!important;display:block!important;margin:0!important;padding:0!important;background:none!important}
+.ifyi-topbar .ifyi-tr>button,.ifyi-topbar .ifyi-tr>a{display:inline-block!important;margin:0!important;padding:7px 15px!important;text-decoration:none!important;
+  background:transparent!important;color:var(--text)!important;
+  border:1px solid var(--border)!important;border-radius:999px!important;
+  font:600 .85rem/1.2 Arial,Helvetica,sans-serif!important;
+  letter-spacing:normal!important;text-transform:none!important;cursor:pointer!important;box-shadow:none!important;
+  min-width:0!important;min-height:0!important;width:auto!important;height:auto!important}
+.ifyi-topbar .ifyi-tr>button:hover,.ifyi-topbar .ifyi-tr>a:hover{background:var(--accent-dim)!important;border-color:var(--accent)!important}
+.ifyi-topbar .ifyi-tr>div{position:absolute!important;right:0!important;top:calc(100% + 8px)!important;display:none!important;
+  margin:0!important;padding:6px!important;min-width:190px!important;
+  background:var(--surf)!important;color:var(--text)!important;
+  border:1px solid var(--border)!important;border-radius:10px!important;
+  box-shadow:0 6px 22px rgba(0,0,0,.25)!important;z-index:950!important}
+.ifyi-topbar .ifyi-tr.open>div{display:block!important}
+.ifyi-topbar .ifyi-tr>div a{display:block!important;margin:0!important;padding:9px 11px!important;
+  background:none!important;border:0!important;border-radius:7px!important;text-decoration:none!important;color:var(--text)!important;
+  font:400 13px/1.2 Arial,Helvetica,sans-serif!important}
+.ifyi-topbar .ifyi-tr>div a:hover{background:var(--accent-dim)!important}
+.ifyi-topbar .ifyi-tools{position:relative!important;display:block!important;margin:0!important;padding:0!important;background:none!important}
+.ifyi-topbar .ifyi-tools>button{display:inline-block!important;margin:0!important;padding:7px 15px!important;background:transparent!important;color:var(--text)!important;border:1px solid var(--border)!important;border-radius:999px!important;font:600 .85rem/1.2 Arial,Helvetica,sans-serif!important;letter-spacing:normal!important;text-transform:none!important;cursor:pointer!important;box-shadow:none!important;width:auto!important;height:auto!important}
+.ifyi-topbar .ifyi-tools>button:hover{background:var(--accent-dim)!important;border-color:var(--accent)!important}
+.ifyi-topbar .ifyi-tools>div{position:absolute!important;right:0!important;left:auto!important;top:calc(100% + 8px)!important;display:none!important;gap:6px!important;margin:0!important;padding:10px!important;max-height:70vh!important;max-width:min(92vw,520px)!important;overflow:auto!important;background:var(--surf)!important;color:var(--text)!important;border:1px solid var(--border)!important;border-radius:10px!important;box-shadow:0 6px 22px rgba(0,0,0,.25)!important;z-index:950!important}
+.ifyi-topbar .ifyi-tools.open>div{display:flex!important;flex-wrap:wrap!important}
+.ifyi-topbar .ifyi-tools>div>div{flex:1 1 220px!important;min-width:200px!important}
+.ifyi-topbar .ifyi-tools>div p{margin:0 0 4px!important;padding:0!important}
+.ifyi-topbar .ifyi-tools>div a.ifyi-door{display:block!important;padding:6px 8px!important;color:var(--dim)!important;font:600 11px/1.2 Arial,Helvetica,sans-serif!important;text-transform:uppercase!important;letter-spacing:.06em!important;text-decoration:none!important;border-radius:0!important;border-bottom:1px solid var(--border)!important;background:none!important}
+.ifyi-topbar .ifyi-tools>div a{display:block!important;margin:0!important;padding:6px 8px!important;background:none!important;border:0!important;border-radius:6px!important;text-decoration:none!important;color:var(--text)!important;font:400 13px/1.3 Arial,Helvetica,sans-serif!important}
+.ifyi-topbar .ifyi-tools>div a:hover{background:var(--accent-dim)!important}
+.ifyi-topbar .ifyi-tools>div b{display:block!important;margin:0!important;padding:6px 8px!important;color:var(--dim)!important;background:var(--surf2)!important;border-radius:6px!important;font:600 13px/1.3 Arial,Helvetica,sans-serif!important}
+/* Phones: the bar wraps rather than running off the screen (RB 2026-10-21,
+   Bundle Builder's Tools button sat 82px past the edge). The spacer keeps the
+   buttons on the right of whichever line they land on.
+   Full width whatever the body's padding (the theme pads body .5rem on phones,
+   which inset the bar), and the tool glyph alone, so Tools and Translate stay
+   on the brand's line (RB 2026-10-26: Translate had dropped to a second row). */
+@media (max-width:560px){
+  .ifyi-topbar{flex-wrap:wrap!important;gap:8px 10px!important;padding:10px 12px!important;
+    width:100vw!important;margin:0 calc(50% - 50vw)!important}
+  .ifyi-topbar a.ifyi-brand svg{display:none!important}
+  .ifyi-topbar .ifyi-tools>button,.ifyi-topbar .ifyi-tr>button,
+  .ifyi-topbar .ifyi-tr>a{padding:6px 12px!important}
+  .ifyi-topbar .ifyi-sisters{margin-left:0!important}
+  .ifyi-topbar .ifyi-toolname{white-space:normal!important}
+  .ifyi-topbar .ifyi-toolname::before{display:none!important}
+}
+@media print{.ifyi-topbar{display:none!important}}
+</style>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml"><link rel="icon" href="favicon.ico" sizes="any"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0D2D40"><script data-ifyi-sw>if("serviceWorker" in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});</script><style data-ifyi-unify>/* Generated by ifyi-theme/build.py — do not edit by hand. */
+
+/* Default theme (dark-preferred): ifyi-dark */
+:root {
+  --bg: #0d2d40;
+  --surf: #112e42;
+  --surf2: #17496a;
+  --surf3: #1e5a80;
+  --surface: #112e42;
+  --surface2: #17496a;
+  --surface3: #1e5a80;
+  --panel: #0e3550;
+  --border: rgba(139,208,38,.18);
+  --border2: rgba(139,208,38,.28);
+  --accent: #8bd026;
+  --accent2: #b4df63;
+  --accent-hover: #9fd741;
+  --accent-dim: rgba(139,208,38,.12);
+  --accent-bg: rgba(139,208,38,.07);
+  --text: #f0f8ee;
+  --dim: #b4df63;
+  --muted: #7aa830;
+  --faint: #4d7020;
+  --text-muted: #7aa830;
+  --text-faint: #4d7020;
+  --link: #b4df63;
+  --cyan: #8bd026;
+  --highlight: #b4df63;
+  --green: #8bd026;
+  --warn: #ffb86c;
+  --red: #ff5555;
+  --success: #8bd026;
+  --warning: #ffb86c;
+  --error: #ff5555;
+  --danger: #ff5555;
+  --green-bg: rgba(139,208,38,.12);
+  --red-bg: rgba(255,85,85,.12);
+  --warn-bg: rgba(255,184,108,.12);
+  --accent-btn-text: #0d2d40;
+  --go-bg: linear-gradient(90deg,#8bd026,#b4df63);
+  --go-color: #0d2d40;
+  --surface1: #112e42;
+  --fg: #f0f8ee;
+  --border1: rgba(139,208,38,.18);
+  --btn-border: #8bd026;
+  --section-tint: rgba(139,208,38,.14);
+  --status-bg: rgba(13,45,64,.97);
+}
+
+@media (prefers-color-scheme: light) {
+  /* When the OS prefers light, use ifyi-light unless overridden */
+  :root:not([data-theme]) {
+  --bg: #f2f6ee;
+  --surf: #ffffff;
+  --surf2: #e8f0e0;
+  --surf3: #dde8cf;
+  --surface: #ffffff;
+  --surface2: #e8f0e0;
+  --surface3: #dde8cf;
+  --panel: #eef4e6;
+  --border: #b4cca0;
+  --border2: #c8dab4;
+  --accent: #17496a;
+  --accent2: #8bd026;
+  --accent-hover: #1d5f8a;
+  --accent-dim: rgba(23,73,106,.08);
+  --accent-bg: rgba(23,73,106,.05);
+  --text: #17496a;
+  --dim: #3d6855;
+  --muted: #3d6855;
+  --faint: #7a9a7a;
+  --text-muted: #3d6855;
+  --text-faint: #7a9a7a;
+  --link: #17496a;
+  --cyan: #8bd026;
+  --highlight: #b4df63;
+  --green: #4a6200;
+  --warn: #c56a00;
+  --red: #b51c1c;
+  --success: #4a6200;
+  --warning: #c56a00;
+  --error: #b51c1c;
+  --danger: #b51c1c;
+  --green-bg: rgba(74,98,0,.1);
+  --red-bg: rgba(181,28,28,.1);
+  --warn-bg: rgba(197,106,0,.1);
+  --accent-btn-text: #ffffff;
+  --go-bg: #17496a;
+  --go-color: #ffffff;
+  --surface1: #e8f0e0;
+  --fg: #17496a;
+  --border1: #b4cca0;
+  --btn-border: #8bd026;
+  --section-tint: rgba(180,223,99,.18);
+  --status-bg: rgba(232,240,224,.97);
+  }
+}
+
+/* 🌿 GMIAU Dark (dark) */
+body.theme-ifyi-dark {
+  --bg: #0d2d40;
+  --surf: #112e42;
+  --surf2: #17496a;
+  --surf3: #1e5a80;
+  --surface: #112e42;
+  --surface2: #17496a;
+  --surface3: #1e5a80;
+  --panel: #0e3550;
+  --border: rgba(139,208,38,.18);
+  --border2: rgba(139,208,38,.28);
+  --accent: #8bd026;
+  --accent2: #b4df63;
+  --accent-hover: #9fd741;
+  --accent-dim: rgba(139,208,38,.12);
+  --accent-bg: rgba(139,208,38,.07);
+  --text: #f0f8ee;
+  --dim: #b4df63;
+  --muted: #7aa830;
+  --faint: #4d7020;
+  --text-muted: #7aa830;
+  --text-faint: #4d7020;
+  --link: #b4df63;
+  --cyan: #8bd026;
+  --highlight: #b4df63;
+  --green: #8bd026;
+  --warn: #ffb86c;
+  --red: #ff5555;
+  --success: #8bd026;
+  --warning: #ffb86c;
+  --error: #ff5555;
+  --danger: #ff5555;
+  --green-bg: rgba(139,208,38,.12);
+  --red-bg: rgba(255,85,85,.12);
+  --warn-bg: rgba(255,184,108,.12);
+  --accent-btn-text: #0d2d40;
+  --go-bg: linear-gradient(90deg,#8bd026,#b4df63);
+  --go-color: #0d2d40;
+  --surface1: #112e42;
+  --fg: #f0f8ee;
+  --border1: rgba(139,208,38,.18);
+  --btn-border: #8bd026;
+  --section-tint: rgba(139,208,38,.14);
+  --status-bg: rgba(13,45,64,.97);
+}
+
+/* ☀ GMIAU Light (light) */
+body.theme-ifyi-light {
+  --bg: #f2f6ee;
+  --surf: #ffffff;
+  --surf2: #e8f0e0;
+  --surf3: #dde8cf;
+  --surface: #ffffff;
+  --surface2: #e8f0e0;
+  --surface3: #dde8cf;
+  --panel: #eef4e6;
+  --border: #b4cca0;
+  --border2: #c8dab4;
+  --accent: #17496a;
+  --accent2: #8bd026;
+  --accent-hover: #1d5f8a;
+  --accent-dim: rgba(23,73,106,.08);
+  --accent-bg: rgba(23,73,106,.05);
+  --text: #17496a;
+  --dim: #3d6855;
+  --muted: #3d6855;
+  --faint: #7a9a7a;
+  --text-muted: #3d6855;
+  --text-faint: #7a9a7a;
+  --link: #17496a;
+  --cyan: #8bd026;
+  --highlight: #b4df63;
+  --green: #4a6200;
+  --warn: #c56a00;
+  --red: #b51c1c;
+  --success: #4a6200;
+  --warning: #c56a00;
+  --error: #b51c1c;
+  --danger: #b51c1c;
+  --green-bg: rgba(74,98,0,.1);
+  --red-bg: rgba(181,28,28,.1);
+  --warn-bg: rgba(197,106,0,.1);
+  --accent-btn-text: #ffffff;
+  --go-bg: #17496a;
+  --go-color: #ffffff;
+  --surface1: #e8f0e0;
+  --fg: #17496a;
+  --border1: #b4cca0;
+  --btn-border: #8bd026;
+  --section-tint: rgba(180,223,99,.18);
+  --status-bg: rgba(232,240,224,.97);
+}
+
+/* ── Responsive baseline — every tool, every theme ─────────────────────── */
+img, svg, video, canvas { max-width: 100%; height: auto; }
+table { max-width: 100%; }
+@media (max-width: 640px) {
+  body { padding-left: .5rem; padding-right: .5rem; }
+  table { display: block; overflow-x: auto; }
+  input, select, textarea, button { font-size: 16px; }
+  pre { overflow-x: auto; }
+}
+
+:root,body{--font:var(--app-font);--faint:var(--muted);--accent-hover:var(--accent2);--danger:var(--red);--success:var(--green);--green-bg:var(--surf2);--red-bg:var(--surf2);--card:var(--surf);--ink:var(--text);--line:var(--border);--mut:var(--dim);--lime:var(--accent);--lime-d:var(--accent2);--fg:var(--text);--panel:var(--surf);--surface:var(--surf);--surface1:var(--surf);--surface2:var(--surf2);--surface3:var(--surf3);--border1:var(--border);--btn-border:var(--border);--btn-fg:var(--accent-btn-text);--text-muted:var(--dim);--text-faint:var(--muted);--link:var(--accent);--cyan:var(--accent2);--go-bg:var(--accent);--go-color:var(--accent-btn-text);--highlight:var(--accent-bg);--section-tint:var(--surf2);--status-bg:var(--surf2);--warn-bg:var(--surf2);--warning:var(--warn);--error:var(--red);--drop-hover-bg:var(--surf2);--drop-loaded-bg:var(--surf2);--sec-hdr-bg:var(--surf2);--tab-on-bg:var(--surf2);--tab-on-bd:var(--accent);--app-font-size:20px;}
+body{font-family:var(--app-font,Arial,Helvetica,sans-serif)!important;font-size:var(--app-font-size)!important}
+
+:root,body{--app-font:Arial,Helvetica,sans-serif!important;--app-font-size:20px!important}
+/* Settings is gone, along with the sister-tool links the Tools menu
+   replaces. Guide and Config are NOT forced here: their flags live in
+   the One Config File and are settable in the Config tab. */
+#tab-btn-settings,#tab-settings,#settings-pane,#settings-panel,
+.tabbar .tab[data-id="settings"],
+.sister-tool,#index-link{display:none!important}
+body{background:var(--bg)!important;color:var(--text)!important;
+  font-family:var(--app-font)!important;font-size:var(--app-font-size)!important}
+h1,h2,h3,h4,h5,h6{color:var(--text)!important;font-family:var(--app-font)!important;
+  font-weight:600!important;letter-spacing:normal!important}
+h1{font-size:22px!important}h2{font-size:18px!important}h3{font-size:16px!important}
+h4,h5,h6{font-size:15px!important}
+code,pre,kbd,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace!important}
+</style><script data-ifyi-unify>/* Generated by ifyi-theme/build.py — do not edit by hand. */
+(function(global){
+  const THEMES = [
+  {
+    "id": "ifyi-dark",
+    "name": "\ud83c\udf3f GMIAU Dark",
+    "mode": "dark"
+  },
+  {
+    "id": "ifyi-light",
+    "name": "\u2600 GMIAU Light",
+    "mode": "light"
+  }
+];
+  const IDS    = THEMES.map(t => t.id);
+  const BY_ID  = Object.fromEntries(THEMES.map(t => [t.id, t]));
+  const STORAGE_KEY = 'ifyi_theme';
+
+  function osPrefersLight(){
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+  }
+  function defaultId(){
+    const want = osPrefersLight() ? 'light' : 'dark';
+    const hit  = THEMES.find(t => t.mode === want);
+    return (hit || THEMES[0]).id;
+  }
+  function apply(id, save){
+    if (!BY_ID[id]) id = defaultId();
+    const cls = 'theme-' + id;
+    // Remove every known theme class
+    THEMES.forEach(t => document.body.classList.remove('theme-' + t.id));
+    // Legacy class names from the older hand-written CSS
+    document.body.classList.remove('light', 'theme-ifyi');
+    document.body.classList.add(cls);
+    document.body.dataset.theme = id;
+    document.body.dataset.mode  = BY_ID[id].mode;
+    // `color-scheme` tells the browser to render native UI (scrollbars, <select>
+    // popups, date pickers, focus rings) in dark or light. Without this the
+    // native chrome stays in whatever the OS defaults to regardless of what CSS
+    // variables we set.
+    document.documentElement.style.colorScheme = BY_ID[id].mode;
+    // Compact button: show only the theme's leading emoji (the name starts
+    // with one, e.g. "🌿 GMIAU Dark"). The full name stays in `title` so the
+    // tooltip still discloses what's selected. Falls back to the ◑ glyph if
+    // the name doesn't lead with a non-ASCII character.
+    const btn = document.getElementById('themeBtn');
+    if (btn) {
+      const name = BY_ID[id].name || '';
+      const m = name.match(/^(\S+)/);
+      const icon = (m && /[^\x00-\x7F]/.test(m[1])) ? m[1] : '\u25D1';
+      btn.textContent = icon;
+      btn.title = 'Theme: ' + name + ' (click to cycle)';
+    }
+    if (save) { try { localStorage.setItem(STORAGE_KEY, id); } catch(e){} }
+  }
+  function cycle(){
+    let cur = null;
+    try { cur = localStorage.getItem(STORAGE_KEY); } catch(e){}
+    if (!cur || !BY_ID[cur]) cur = defaultId();
+    const next = IDS[(IDS.indexOf(cur) + 1) % IDS.length];
+    apply(next, true);
+  }
+  function init(){
+    let saved = null;
+    try { saved = localStorage.getItem(STORAGE_KEY); } catch(e){}
+    apply(saved && BY_ID[saved] ? saved : defaultId(), false);
+    const mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)');
+    if (mq) mq.addEventListener('change', () => {
+      try { if (localStorage.getItem(STORAGE_KEY)) return; } catch(e){}
+      apply(defaultId(), false);
+    });
+    // Cross-frame sync: when the parent (or another tab at the same origin)
+    // writes `ifyi_theme`, `storage` fires in every other same-origin window.
+    // That way an iframe embedded inside `evidence-all` picks up the parent's
+    // theme change without the shell having to manipulate each iframe directly.
+    window.addEventListener('storage', (e) => {
+      if (e.key !== STORAGE_KEY) return;
+      if (e.newValue && BY_ID[e.newValue]) apply(e.newValue, false);
+    });
+  }
+
+  global.ifyiTheme = { apply, cycle, init, themes: THEMES };
+  // Auto-init on DOM ready so callers only need to include the script.
+  if (document.readyState !== 'loading') init();
+  else document.addEventListener('DOMContentLoaded', init);
+})(window);
+</script></head>
+<body><span id="translateBtn" hidden></span>
+<header class="ifyi-topbar"><a class="ifyi-brand" href="/unrepresented/"><svg viewBox='0 0 64 64' width='26' height='26' aria-hidden='true'><rect width='64' height='64' rx='14' fill='var(--accent)'/><path d='M18 18l12 14-12 14' fill='none' stroke='var(--accent-btn-text)' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg><img class="ifyi-glyph" src="icons/icon.svg" alt="" width="24" height="24" onerror="this.remove()"> immigration.fyi</a><button class="ifyi-backbtn" type="button" hidden aria-label="Back to the previous page" title="Back">←</button><span class="ifyi-sp"></span><span class="ifyi-tools"><button type="button" aria-haspopup="true">Tools</button><div><div><p><a class="ifyi-door" href="/unrepresented/">Tools</a></p><a href="/bundle/">Build your appeal bundle</a><b aria-current="page">Chase the Home Office for an update</b><a href="/dates/">Convert a date to the UK calendar</a><a href="/converter/">Convert or resize a file</a><a href="/section3c/">Explain your status</a><a href="/country/">Gather country evidence for your appeal</a><a href="/scanner/">Scan a document with your phone</a><a href="/statement/">Write your witness statement</a></div></div></span><span class="ifyi-tr"><a data-g target="_blank" rel="noopener">Translate</a></span></header>
+<header class="ifyi-actionbar">
+ <span class="sp"></span><span class="status" id="status"></span>
+ <button class="ghost" onclick="loadJson()">Load</button>
+ <button class="ghost" onclick="saveJson()">Save</button>
+ <button class="ghost" id="copyBtn" onclick="copyEmail()">Copy email</button>
+ <button id="mailBtn" onclick="openMail()">Open in email app</button>
+</header>
+<main>
+<style data-ifyi-band>
+.ifyi-band,.ifyi-band *{all:revert!important;box-sizing:border-box!important}
+.ifyi-band{display:block!important;width:auto!important;margin:0 0 22px!important;
+  padding:24px 26px!important;background:var(--surf)!important;color:var(--text)!important;
+  border:1px solid var(--border)!important;border-radius:14px!important;
+  font:400 16px/1.55 Arial,Helvetica,sans-serif!important;text-align:left!important}
+.ifyi-band h1{margin:0 0 .35em!important;padding:0!important;border:0!important;
+  font:700 1.5rem/1.25 Arial,Helvetica,sans-serif!important;color:var(--text)!important;
+  text-transform:none!important;letter-spacing:normal!important}
+.ifyi-band p{margin:.4em 0 0!important;padding:0!important;color:var(--dim)!important;
+  font:400 1rem/1.6 Arial,Helvetica,sans-serif!important}
+.ifyi-band p.priv{display:inline-block!important;margin-top:14px!important;
+  padding:5px 13px!important;background:var(--accent-dim)!important;
+  border:1px solid var(--border)!important;border-radius:999px!important;
+  color:var(--text)!important;font-size:.86rem!important}
+.ifyi-band.loose{max-width:62rem!important;margin:24px auto 0!important}
+@media(max-width:640px){.ifyi-band{padding:18px 18px!important}
+  .ifyi-band.loose{margin:14px 12px 0!important}}
+</style><section class="ifyi-band"><h1>Chase an update on your case</h1><p>If you are waiting for the Home Office to arrange your asylum interview, or to make a decision on your asylum claim or immigration application, this tool drafts a short, polite email you can send to ask for a time frame. Fill in your details and choose what you are waiting for; the email is written in your own words, ready to copy or open in your email app.</p><p class="priv">Private. Everything happens on your device. Nothing you type or upload leaves your browser.</p></section>
+ <div class="card">
+ <div class="disc">This is general information, not legal advice. Check the details are correct before you send the email. If you are unsure, get advice from a regulated immigration adviser.</div>
+ </div>
+
+ <div class="card">
+ <h2>About you</h2>
+ <div class="row"><div class="half"><label>Full name</label><input id="name" placeholder="Donald Trump"></div>
+ <div class="half"><label>Date of birth <span class="hint">(e.g. 10/01/1901)</span></label><input id="dob" type="date"></div></div>
+ <label>Nationality</label><input id="nat" placeholder="French">
+ <label>Your email address <span class="hint">(the Home Office will use this to reply and to serve any decision)</span></label><input id="email" type="email" placeholder="you@example.com">
+ <label>Your postal address <span class="hint">(for service of your interview invitation letter, decision, and original documents)</span></label><textarea id="addr" placeholder="12 Example Street&#10;Manchester&#10;M1 1AA"></textarea>
+ </div>
+
+ <div class="card">
+ <h2>Your Home Office references</h2>
+ <p class="hint" style="margin:0 0 .3rem">Enter any that you have: you can give one or several. Leave the rest blank. You will find these on letters from the Home Office.</p>
+ <div class="row"><div class="half"><label>Home Office reference number</label><input id="ref_ho" placeholder="P12345678"></div>
+ <div class="half"><label>Case ID</label><input id="ref_caseid" placeholder="12345678"></div></div>
+ <div class="row"><div class="half"><label>Port reference number</label><input id="ref_port" placeholder="ABC-12345678"></div>
+ <div class="half"><label>Unique Application Number (UAN)</label><input id="ref_uan" placeholder="1212-1212-1212-1212"></div></div>
+ </div>
+
+ <div class="card">
+ <h2>What are you waiting for?</h2>
+ <label>Type of case</label>
+ <select id="casetype" onchange="syncType()">
+ <option value="asylum">Asylum claim</option>
+ <option value="ltr">Leave to remain</option>
+ <option value="flr">Further leave to remain</option>
+ <option value="generic">Another pending application</option>
+ </select>
+ <div id="asylumWrap" style="display:none">
+ <label>For your asylum claim, what are you chasing?</label>
+ <select id="asylum_mode" onchange="syncType()">
+ <option value="interview">A date for my substantive asylum interview</option>
+ <option value="decision">A decision (I have already had my interview)</option>
+ </select>
+ </div>
+ <div id="genforWrap" style="display:none">
+ <label>What is the application for?</label><input id="genfor" placeholder="e.g. settlement (indefinite leave to remain)">
+ </div>
+ <label id="keydateLabel">Date</label><input id="keydate" type="date">
+ <p class="hint" id="keydateHint"></p>
+ </div>
+
+ <div class="card">
+ <h2>Your email</h2>
+ <p class="to">To: <b id="toAddr"></b></p>
+ <p class="to">Subject: <b id="subjLine"></b></p>
+ <div class="preview" id="preview"></div>
+ <p class="hint" style="margin-top:.6rem">Use <b>Copy email</b> to paste it into your email, or <b>Open in email app</b> to start a message with the address, subject and text filled in. Send it from your own email account. You can translate this page to read it, but the email is always produced in English.</p>
+ </div>
+</main>
+<span id="foot" hidden></span><style data-ifyi-footer-css>
+footer[data-ifyi-footer]{display:block!important;justify-content:normal!important;
+  align-items:normal!important;flex-wrap:nowrap!important;
+  margin:26px 0 0!important;padding:20px 18px 30px!important;
+  background:transparent!important;border:0!important;
+  border-top:1px solid var(--border)!important;
+  text-align:center!important;color:var(--muted)!important;
+  font:400 .82rem/1.55 Arial,Helvetica,sans-serif!important}
+footer[data-ifyi-footer] p{margin:.35em 0!important;padding:0!important;
+  color:var(--muted)!important;font-size:.82rem!important;max-width:none!important}
+</style><footer data-ifyi-footer>
+  <p>Not affiliated with HM Courts &amp; Tribunals Service or the Home Office.</p>
+  <p>Nothing here is legal advice. These are general tools to help you prepare
+     your own case. Where you can, get advice from a regulated adviser.</p>
+  <p>Free and open source &middot; Hosted in the EU by Codeberg &middot; <a rel="me" href="https://social.lol/@ryanbestford">Mastodon</a></p>
+</footer>
+
+<script>
+"use strict";
+document.getElementById('foot').textContent="Chase an Update · Immigration.FYI. Free to use. General information, not legal advice.";
+
+var AHRO='ahrocentralcommunicationshub@contactus.homeoffice.gov.uk';
+
+function el(id){return document.getElementById(id);}
+function status(m){el('status').textContent=m||'';}
+
+// YYYY-MM-DD (from a date input) -> "9 June 2026", timezone-safe.
+function fmtDate(iso){if(!iso)return '';var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);if(!m)return iso;
+ return new Date(+m[1],+m[2]-1,+m[3]).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});}
+
+// Show/hide the asylum sub-choice and the generic "what for" box, and relabel the
+// one date field to whatever this case type actually needs.
+function syncType(){
+ var t=el('casetype').value, am=el('asylum_mode').value;
+ el('asylumWrap').style.display=(t==='asylum')?'':'none';
+ el('genforWrap').style.display=(t==='generic')?'':'none';
+ var label='Date', hint='';
+ if(t==='asylum'&&am==='interview'){label='Date you claimed asylum';hint='The date you registered / lodged your asylum claim.';}
+ else if(t==='asylum'){label='Date of your asylum interview';hint='The date of your substantive asylum interview.';}
+ else{label='Date you submitted your application';hint='The date your application was made.';}
+ el('keydateLabel').textContent=label; el('keydateHint').textContent=hint;
+ render();
+}
+
+function gather(){var g=function(id){return el(id).value.trim();};
+ return {schema:'ifyi-update-1',name:g('name'),dob:g('dob'),nat:g('nat'),email:g('email'),addr:g('addr'),
+  ref_ho:g('ref_ho'),ref_caseid:g('ref_caseid'),ref_port:g('ref_port'),ref_uan:g('ref_uan'),
+  casetype:g('casetype'),asylum_mode:g('asylum_mode'),genfor:g('genfor'),keydate:g('keydate')};}
+function apply(d){if(!d||d.schema!=='ifyi-update-1'){status('Not a Chase an Update file.');return;}
+ var s=function(id,v){if(el(id))el(id).value=v||'';};
+ ['name','dob','nat','email','addr','ref_ho','ref_caseid','ref_port','ref_uan','genfor','keydate'].forEach(function(k){s(k,d[k]);});
+ el('casetype').value=d.casetype||'asylum'; el('asylum_mode').value=d.asylum_mode||'interview';
+ syncType(); status('Loaded.');}
+
+function missing(d){if(!d.name)return 'your full name';if(!d.dob)return 'your date of birth';if(!d.nat)return 'your nationality';return '';}
+function saveBackup(d){dl(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}),'Update-'+((d.name||'email').replace(/[^A-Za-z0-9]+/g,'-'))+'.json');}
+function saveJson(){var d=gather();saveBackup(d);status('Saved.');}
+function loadJson(){var i=document.createElement('input');i.type='file';i.accept='.json';
+ i.onchange=function(){var f=i.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{apply(JSON.parse(r.result));}catch(e){status('Could not read file.');}};r.readAsText(f);};i.click();}
+function dl(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},4000);}
+
+// Single source of the email's English prose, shared by the preview, the Copy
+// button and the mailto link, so the three can never drift. Always English.
+function emailParts(d){
+ var refs=[];
+ if(d.ref_ho)    refs.push('Home Office reference number: '+d.ref_ho);
+ if(d.ref_caseid)refs.push('Case ID: '+d.ref_caseid);
+ if(d.ref_port)  refs.push('Port reference number: '+d.ref_port);
+ if(d.ref_uan)   refs.push('Unique Application Number (UAN): '+d.ref_uan);
+ var refsAbove=refs.length>1?'my references above':'my reference above';
+ var dt=fmtDate(d.keydate)||'[date]';
+ var opening,ask,legal=null;
+ if(d.casetype==='asylum'&&d.asylum_mode==='interview'){
+  opening='I am writing about my asylum claim, which I registered on '+dt+'. I have not yet been given a date for my substantive asylum interview.';
+  ask='Please provide a time frame for my substantive asylum interview.';
+ }else if(d.casetype==='asylum'){
+  opening='I am writing further to my asylum interview on '+dt+'.';
+  ask='Please provide a time frame for a decision on my outstanding asylum and human rights claim.';
+  legal={
+   intro:'I draw your attention to paragraph 333A of the Immigration Rules, which provides:',
+   quote:[
+    '"333A. The Secretary of State shall ensure that a decision is taken on each application for asylum as soon as possible, without prejudice to an adequate and complete examination.',
+    'Where a decision on an application for asylum has not been taken within:',
+    '',
+    '    a) six months of the date it was recorded; or',
+    '    b) within any revised timeframe notified to an applicant during or after the initial six-month period in accordance with this paragraph, and',
+    '    c) where the applicant has made a specific written request for an update,',
+    '',
+    'the Secretary of State shall inform the applicant of the delay and provide information on the timeframe within which the decision on their application is to be expected."'
+   ]
+  };
+ }else if(d.casetype==='ltr'){
+  opening='I am writing about my application for leave to remain, submitted on '+dt+', which remains outstanding.';
+  ask='Please provide a time frame for a decision on my outstanding leave to remain application.';
+ }else if(d.casetype==='flr'){
+  opening='I am writing about my application for further leave to remain, submitted on '+dt+', which remains outstanding.';
+  ask='Please provide a time frame for a decision on my outstanding further leave to remain application.';
+ }else{
+  opening='I am writing about my application'+(d.genfor?' regarding '+d.genfor:'')+', submitted on '+dt+', which remains outstanding.';
+  ask='Please provide a time frame for a decision on my outstanding application.';
+ }
+ var firstRef=d.ref_ho||d.ref_caseid||d.ref_uan||d.ref_port||'';
+ return {
+  name:d.name||'[your name]',
+  dob:d.dob?('Date of birth: '+fmtDate(d.dob)):'',
+  nationality:d.nat?('Nationality: '+d.nat):'',
+  refs:refs,
+  opening:opening,
+  ask:ask,
+  legal:legal,
+  serviceEmail:'I agree to service of correspondence relating to my case by email, including the service of any decision.',
+  caseidGuide:'If serving a decision, please ensure the decision letter includes either a 9-digit Case ID reference or a 16-digit reference with dashes, for example 012345678 or 1234-1234-1234-1234. Please also include '+refsAbove+'.',
+  myEmail:'My email address is '+(d.email||'[your email address]')+'.',
+  serviceDocs:'I agree to service of my interview invitation letter, decision, and any other original documents on me.',
+  addr:d.addr||'[your address]',
+  addrOneLine:d.addr?('Address: '+d.addr.split('\n').map(function(s){return s.trim();}).filter(Boolean).join(', ')):'',
+  closing:'I look forward to your prompt response. Should you have any queries, please contact me at the email address above.',
+  thanks:'Thank you for your attention to this matter.',
+  signName:d.name||'[your name]',
+  subject:'Update request'+(d.name?' – '+d.name:'')+(firstRef?' – '+firstRef:'')
+ };}
+
+// Plain-text email, for the preview, Copy and mailto.
+function buildText(d){
+ var P=emailParts(d),L=[];var push=function(s){L.push(s==null?'':s);};
+ push('PRIVATE & CONFIDENTIAL');
+ push('');push('Dear UKVI,');
+ push('');push(P.name);
+ if(P.dob)push(P.dob);
+ if(P.nationality)push(P.nationality);
+ P.refs.forEach(push);
+ if(P.addrOneLine)push(P.addrOneLine);
+ push('');push('UPDATE REQUEST');
+ push('');push(P.opening);
+ if(P.legal){push('');push(P.legal.intro);push('');P.legal.quote.forEach(push);}
+ push('');push(P.ask);
+ push('');push(P.serviceEmail);
+ push('');push(P.caseidGuide);
+ push('');push(P.myEmail);
+ push('');push(P.serviceDocs);
+ push('');push('My address for service is:');
+ (P.addr||'').split('\n').map(function(s){return s.trim();}).filter(Boolean).forEach(push);
+ push('');push(P.closing);
+ push('');push(P.thanks);
+ push('');push('Yours faithfully,');
+ push('');push(P.signName);
+ return L.join('\n');
+}
+
+// Rich-HTML version, from the same emailParts() so it can never drift.
+function escH(s){return String(s==null?'':s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c];});}
+function buildHtml(d){
+ var P=emailParts(d),o=[];
+ var p=function(s){o.push('<p>'+escH(s)+'</p>');};
+ var block=function(arr){return '<p>'+arr.filter(Boolean).map(escH).join('<br>')+'</p>';};
+ var boldBlock=function(arr){return '<p>'+arr.filter(Boolean).map(function(s){return '<strong>'+escH(s)+'</strong>';}).join('<br>')+'</p>';};
+ var quoteBlock=function(arr){return '<p>'+arr.map(function(s){return escH(s).replace(/^ +/,function(m){return m.replace(/ /g,'&nbsp;');});}).join('<br>')+'</p>';};
+ o.push('<p><strong>PRIVATE &amp; CONFIDENTIAL</strong></p>');
+ p('Dear UKVI,');
+ o.push(boldBlock([P.name].concat(P.dob?[P.dob]:[]).concat(P.nationality?[P.nationality]:[]).concat(P.refs).concat(P.addrOneLine?[P.addrOneLine]:[])));
+ o.push('<p><u>UPDATE REQUEST</u></p>');
+ p(P.opening);
+ if(P.legal){p(P.legal.intro);o.push(quoteBlock(P.legal.quote));}
+ p(P.ask);
+ p(P.serviceEmail);
+ p(P.caseidGuide);
+ p(P.myEmail);
+ p(P.serviceDocs);
+ o.push(block(['My address for service is:'].concat((P.addr||'').split('\n').map(function(s){return s.trim();}).filter(Boolean))));
+ p(P.closing);
+ p(P.thanks);
+ o.push(block(['Yours faithfully,',P.signName]));
+ return '<div>'+o.join('')+'</div>';
+}
+
+function render(){
+ var d=gather(),P=emailParts(d);
+ el('toAddr').textContent=AHRO;
+ el('subjLine').textContent=P.subject;
+ el('preview').innerHTML=buildHtml(d);
+}
+
+async function copyEmail(){
+ var d=gather();var miss=missing(d);if(miss){status('Please enter '+miss+'.');return;}
+ saveBackup(d);
+ var text=buildText(d),done=false,rich=false;
+ try{if(navigator.clipboard&&window.ClipboardItem){
+  await navigator.clipboard.write([new ClipboardItem({
+   'text/html':new Blob([buildHtml(d)],{type:'text/html'}),
+   'text/plain':new Blob([text],{type:'text/plain'})})]);
+  done=true;rich=true;}}catch(e){}
+ if(!done){try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(text);done=true;}}catch(e){}}
+ if(!done){try{var ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.left='-9999px';
+  document.body.appendChild(ta);ta.select();done=document.execCommand('copy');ta.remove();}catch(e){}}
+ status(done?('Email copied'+(rich?' with formatting':'')+', and a JSON backup saved to your downloads. Paste it into a new email to '+AHRO+'.'):'Could not copy automatically — select the text and copy it manually. (A JSON backup was saved.)');
+}
+
+function openMail(){
+ var d=gather();var miss=missing(d);if(miss){status('Please enter '+miss+'.');return;}
+ saveBackup(d);
+ var P=emailParts(d);
+ var href='mailto:'+AHRO+'?subject='+encodeURIComponent(P.subject)+'&body='+encodeURIComponent(buildText(d));
+ window.location.href=href;
+ status('Opening your email app, and a JSON backup saved to your downloads. If nothing happens, use Copy email instead.');
+}
+
+// Translate widget (matches the other Immigration.FYI public tools): opens the
+// page in Google Translate in a new tab. It never alters this page, so
+// the email you copy or send is always produced in English.
+(function(){
+ var btn=document.getElementById('translateBtn');if(!btn)return;
+ var u=location.href.replace(/^https?:\/\//,'');
+ var menu=document.createElement('div');
+ menu.style.cssText='position:absolute;display:none;flex-direction:column;gap:6px;padding:8px;border-radius:8px;background:#11202b;border:1px solid rgba(255,255,255,.25);box-shadow:0 6px 20px rgba(0,0,0,.3);z-index:1000;white-space:nowrap';
+ function lnk(href,txt){var a=document.createElement('a');a.href=href;a.target='_blank';a.rel='noopener';a.textContent=txt;
+  a.style.cssText='color:#fff;text-decoration:none;font-weight:700;font-size:.85rem;padding:.4rem .7rem;border-radius:6px;border:1px solid rgba(255,255,255,.3)';
+  a.onmouseover=function(){a.style.background='rgba(255,255,255,.12)';};a.onmouseout=function(){a.style.background='transparent';};return a;}
+ menu.appendChild(lnk('https://translate.google.com/translate?sl=auto&tl=en&u='+encodeURIComponent(location.href),'Google Translate'));
+ var note=document.createElement('div');note.textContent='The email itself is always produced in English.';
+ note.style.cssText='color:#9fb8c6;font-size:.72rem;max-width:14rem;white-space:normal;margin-top:2px';menu.appendChild(note);
+ document.body.appendChild(menu);
+ function place(){var r=btn.getBoundingClientRect();menu.style.top=(window.scrollY+r.bottom+6)+'px';menu.style.left=(window.scrollX+r.right-menu.offsetWidth)+'px';}
+ btn.addEventListener('click',function(e){e.preventDefault();if(menu.style.display!=='none'){menu.style.display='none';return;}menu.style.display='flex';place();});
+ document.addEventListener('click',function(e){if(e.target!==btn&&!menu.contains(e.target))menu.style.display='none';});
+ window.addEventListener('resize',function(){if(menu.style.display!=='none')place();});
+})();
+
+// Live preview: any input re-renders.
+document.addEventListener('input',render);
+syncType(); render();
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
+</script>
+<script data-ifyi-shell>
+(function(){
+  var tr=document.querySelector('.ifyi-tr [data-g]');
+  if(tr){
+    tr.href='https://translate.google.com/translate?sl=auto&tl=en&u='
+      +encodeURIComponent(location.href);
+  }
+  // One handler for both dropdowns. Opening either closes the other, and any
+  // click elsewhere closes both. Escape closes them too. (Translate is a
+  // plain link now, so it is not in this list.)
+  var pops=[].slice.call(document.querySelectorAll('.ifyi-topbar .ifyi-tools,.ifyi-topbar .ifyi-sisters'));
+  pops.forEach(function(p){
+    p.querySelector('button').addEventListener('click',function(e){
+      e.stopPropagation();
+      var open=p.classList.contains('open');
+      pops.forEach(function(o){o.classList.remove('open');});
+      if(!open) p.classList.add('open');
+    });
+  });
+  document.addEventListener('click',function(){
+    pops.forEach(function(p){p.classList.remove('open');}); });
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape') pops.forEach(function(p){p.classList.remove('open');}); });
+  // Back control: only when there is somewhere to go back to.
+  var back=document.querySelector('.ifyi-topbar .ifyi-backbtn');
+  if(back && history.length>1){ back.hidden=false;
+    back.addEventListener('click',function(e){ e.preventDefault(); history.back(); }); }
+})();
+</script>
+<style data-ifyi-intro>
+.ifyi-intro,.ifyi-intro *{all:revert!important;box-sizing:border-box!important}
+.ifyi-intro{position:fixed!important;inset:0!important;z-index:9000!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  padding:20px!important;margin:0!important;background:rgba(0,0,0,.55)!important;
+  font:400 16px/1.55 Arial,Helvetica,sans-serif!important}
+.ifyi-intro[hidden]{display:none!important}
+.ifyi-intro>div{max-width:34rem!important;width:100%!important;max-height:86vh!important;
+  overflow:auto!important;margin:0!important;padding:26px 28px!important;
+  background:var(--surf)!important;color:var(--text)!important;
+  border:1px solid var(--border)!important;border-radius:14px!important;
+  box-shadow:0 18px 50px rgba(0,0,0,.4)!important;text-align:left!important}
+.ifyi-intro h2{margin:0 0 .5em!important;padding:0!important;border:0!important;
+  font:700 1.35rem/1.3 Arial,Helvetica,sans-serif!important;color:var(--text)!important;
+  text-transform:none!important;letter-spacing:normal!important}
+.ifyi-intro p{margin:0 0 .8em!important;padding:0!important;color:var(--dim)!important;
+  font:400 .98rem/1.6 Arial,Helvetica,sans-serif!important}
+.ifyi-intro p.priv{display:block!important;margin:0!important;padding:10px 13px!important;
+  background:var(--accent-dim)!important;border:1px solid var(--border)!important;
+  border-radius:10px!important;color:var(--text)!important;font-size:.9rem!important}
+.ifyi-intro button{display:inline-block!important;margin:20px 0 0!important;
+  padding:10px 22px!important;background:var(--accent)!important;
+  color:var(--accent-btn-text)!important;border:0!important;border-radius:999px!important;
+  font:600 .95rem/1.2 Arial,Helvetica,sans-serif!important;cursor:pointer!important;
+  width:auto!important;height:auto!important;text-transform:none!important}
+.ifyi-intro button:hover{filter:brightness(1.08)!important}
+@media print{.ifyi-intro{display:none!important}}
+</style><div class="ifyi-intro" data-slug="update" hidden><div role="dialog" aria-modal="true" aria-label="Before you start"><h2>Before you start</h2><p>These tools help you prepare and lay out your own documents. They do not give legal advice, and they cannot tell you whether something is right for your case.</p><p>UK immigration and asylum law is complicated, and a mistake can affect the outcome. If you can, get advice from a regulated immigration adviser or a solicitor, or from a law centre or charity.</p><p>Your deadlines are your own responsibility. Neither the tribunal nor the Home Office will excuse a missed deadline because of a tool.</p><button type="button">I understand</button></div></div><script data-ifyi-intro>
+(function(){
+  var el = document.querySelector('.ifyi-intro');
+  if(!el) return;
+  // Three keys, not nine. The unrepresented door's index acknowledgement and
+  // its first tool acknowledgement are each kept once (RB 2026-07-26), so
+  // opening a second tool does not ask again; the professional door carries
+  // its own wording and its own key, asked once across /lawyer/, the samples
+  // page and the install page (RB 2026-08-28).
+  var slug = el.getAttribute('data-slug'), show = false;
+  var K = slug === 'unrepresented' ? 'ifyi_disclaimer_index'
+        : slug === 'lawyer'        ? 'ifyi_disclaimer_pro'
+        : 'ifyi_disclaimer_tool';
+  try{
+    var seen = localStorage.getItem(K);
+    show = (slug === 'unrepresented' || slug === 'lawyer')
+      ? !seen
+      : (sessionStorage.getItem('ifyi_door') === 'unrep' && !seen);
+  }catch(e){ show = false; }
+  if(!show) return;
+  function close(){
+    el.hidden = true;
+    try{ localStorage.setItem(K, '1'); }catch(e){}
+    document.removeEventListener('keydown', esc);
+  }
+  function esc(e){ if(e.key === 'Escape') close(); }
+  el.hidden = false;
+  el.addEventListener('click', function(e){ if(e.target === el) close(); });
+  el.querySelector('button').addEventListener('click', close);
+  document.addEventListener('keydown', esc);
+  el.querySelector('button').focus();
+})();
+</script><div class="ifyi-prog" id="ifyi-prog" hidden>
+  <div class="ifyi-prog-in">
+    <span class="ifyi-prog-label" id="ifyi-prog-label">Working…</span>
+    <span class="ifyi-prog-bar"><i id="ifyi-prog-fill"></i></span>
+    <span class="ifyi-prog-pct" id="ifyi-prog-pct">0%</span>
+  </div>
+</div>
+<style data-ifyi-prog>
+.ifyi-prog,.ifyi-prog *{all:revert!important;box-sizing:border-box!important}
+.ifyi-prog{position:fixed!important;left:0!important;right:0!important;bottom:0!important;
+  z-index:8500!important;margin:0!important;padding:10px 18px!important;
+  background:var(--surf)!important;border-top:1px solid var(--border)!important;
+  box-shadow:0 -6px 20px rgba(0,0,0,.22)!important;
+  font:600 .88rem/1.3 Arial,Helvetica,sans-serif!important;color:var(--text)!important}
+.ifyi-prog[hidden]{display:none!important}
+.ifyi-prog .ifyi-prog-in{display:flex!important;align-items:center!important;gap:14px!important;
+  max-width:62rem!important;margin:0 auto!important;padding:0!important}
+.ifyi-prog .ifyi-prog-label{flex:0 0 auto!important;color:var(--accent2)!important;
+  min-width:9rem!important;margin:0!important;padding:0!important}
+.ifyi-prog .ifyi-prog-bar{flex:1 1 auto!important;display:block!important;height:10px!important;
+  margin:0!important;padding:0!important;background:var(--surf2)!important;
+  border:1px solid var(--border)!important;border-radius:999px!important;overflow:hidden!important}
+.ifyi-prog .ifyi-prog-bar>i{display:block!important;height:100%!important;width:0!important;
+  margin:0!important;padding:0!important;background:var(--accent)!important;
+  border-radius:999px!important;transition:width .18s ease!important}
+.ifyi-prog .ifyi-prog-pct{flex:0 0 auto!important;min-width:3rem!important;text-align:right!important;
+  color:var(--accent2)!important;margin:0!important;padding:0!important}
+@media print{.ifyi-prog{display:none!important}}
+</style>
+<script data-ifyi-prog>
+window.ifyiProgress = (function(){
+  var el, lab, fill, pct;
+  function grab(){ el = el || document.getElementById('ifyi-prog');
+    lab = lab || document.getElementById('ifyi-prog-label');
+    fill = fill || document.getElementById('ifyi-prog-fill');
+    pct = pct || document.getElementById('ifyi-prog-pct'); return el; }
+  return {
+    show: function(label){ if(!grab()) return; el.hidden = false; this.set(0, label || 'Working…'); },
+    set: function(p, label){ if(!grab()) return; p = Math.max(0, Math.min(100, Math.round(p||0)));
+      fill.style.width = p + '%'; pct.textContent = p + '%';
+      if (label) lab.textContent = label; },
+    done: function(){ if(!grab()) return; this.set(100); var e = el;
+      setTimeout(function(){ e.hidden = true; }, 350); }
+  };
+})();
+</script><style data-ifyi-actionbar>
+.ifyi-actionbar{position:fixed!important;left:0!important;right:0!important;bottom:0!important;
+  top:auto!important;z-index:8000!important;margin:0!important;
+  padding:11px 18px!important;background:var(--surf)!important;
+  border:0!important;border-top:1px solid var(--border)!important;border-radius:0!important;
+  box-shadow:0 -6px 20px rgba(0,0,0,.22)!important;
+  display:flex!important;flex-wrap:wrap!important;align-items:center!important;
+  justify-content:center!important;gap:12px!important;max-width:none!important}
+/* The tools' own bars carry spacers and emptied title spans; left alone, a
+   flex:1 spacer shoves the buttons to one end of the bar. */
+.ifyi-actionbar>*{flex:0 0 auto!important}
+.ifyi-actionbar>span:empty,.ifyi-actionbar>.sp,.ifyi-actionbar>.grow{display:none!important}
+/* The bar covers the foot of the page unless the page makes room for it. */
+body{padding-bottom:84px!important}
+@media print{.ifyi-actionbar{position:static!important;box-shadow:none!important}
+  body{padding-bottom:0!important}}
+</style><style data-ifyi-form>
+/* Bare <input> too: update and section3c declare no type attribute, so an
+   enumerated list of types missed every field on both. */
+input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=submit]):not([type=button]),
+textarea,select{
+  background-color:var(--surf2)!important;color:var(--text)!important;
+  border:1px solid var(--border)!important;border-radius:9px!important;
+  padding:.55rem .7rem!important;font-family:inherit!important}
+input::placeholder,textarea::placeholder{color:var(--muted)!important;opacity:1!important}
+input:focus,textarea:focus,select:focus{outline:none!important;
+  border-color:var(--accent)!important;box-shadow:0 0 0 2px var(--accent-dim)!important}
+label{display:block!important;font-size:.66rem!important;font-weight:600!important;
+  letter-spacing:.1em!important;text-transform:uppercase!important;
+  color:var(--accent2)!important;margin:.6rem 0 5px!important}
+label .hint{font-weight:400!important;letter-spacing:0!important;
+  text-transform:none!important;font-size:.8rem!important;color:var(--muted)!important}
+h2{display:inline-block!important;margin:.2rem 0 .9rem!important;
+  padding:5px 13px!important;background:var(--surf2)!important;
+  border:1px solid var(--border)!important;border-bottom:1px solid var(--border)!important;
+  border-radius:999px!important;color:var(--accent2)!important;
+  font-size:.7rem!important;font-weight:700!important;letter-spacing:.1em!important;
+  text-transform:uppercase!important}
+</style></body></html>

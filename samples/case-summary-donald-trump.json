@@ -1,0 +1,18 @@
+{
+  "schema": "gmiau-case-summary/1",
+  "client_name": "Donald Trump",
+  "client_date_of_birth": "14/06/1946",
+  "client_nationality": "United States",
+  "country_of_origin": "United States",
+  "client_address": "725 Fifth Avenue",
+  "client_town": "New York",
+  "sex": "Male",
+  "marital_status": "Married",
+  "partner_name": "Melania Trump",
+  "interpreter_required": "No",
+  "our_reference": "RB12345",
+  "home_office_reference": "T1234567",
+  "appeal_reference": "PA/12345/2026",
+  "case_type": "Asylum appeal",
+  "date_file_opened": "05/06/2026"
+}

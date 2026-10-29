@@ -1,0 +1,4 @@
+# Public information tools. Nothing here is indexed by default; the
+# unrepresented pages are the only ones intended to be findable.
+User-agent: *
+Disallow: /lawyer/
