@@ -313,6 +313,50 @@ table { max-width: 100%; }
 </script>
 <script>
 /* inlined from immigrationfyi-tools/scripts/ifyi-settings.js */
+/* ifyi-wipe:start */
+/* "Remove all data from this device" (RB 2026-10-29). One handler for every
+ * [data-ifyi-wipe] button: the site footer carries one on every page, the
+ * offline copies one in the header. It empties localStorage, sessionStorage,
+ * IndexedDB and the offline cache for this origin, then reloads. The site
+ * footer copies this block out of ifyi-settings.js, so it lives here once. */
+(function(){
+  if (window.__ifyiWipeBound) return;
+  window.__ifyiWipeBound = true;
+  document.addEventListener('click', function(e){
+    var b = e.target && e.target.closest && e.target.closest('[data-ifyi-wipe]');
+    if (!b) return;
+    e.preventDefault();
+    var offline = location.protocol === 'file:';
+    var what = offline
+      ? 'everything saved in this browser by tools opened from files on this computer'
+      : 'everything immigration.fyi has saved in this browser';
+    if (!confirm('Remove ' + what + '?\n\nThat is case details, notes and imported files in every tool, '
+               + 'your settings and your caseworker config. It cannot be undone.')) return;
+    try { localStorage.clear(); } catch(_){}
+    try { sessionStorage.clear(); } catch(_){}
+    var jobs = [];
+    try {
+      if (window.indexedDB && indexedDB.databases)
+        jobs.push(indexedDB.databases().then(function(list){
+          return Promise.all(list.map(function(d){ return new Promise(function(done){
+            var q = indexedDB.deleteDatabase(d.name);
+            q.onsuccess = q.onerror = q.onblocked = function(){ done(); };
+          }); }));
+        }));
+    } catch(_){}
+    try {
+      if (window.caches)
+        jobs.push(caches.keys().then(function(keys){
+          return Promise.all(keys.map(function(k){ return caches.delete(k); }));
+        }));
+    } catch(_){}
+    Promise.all(jobs).catch(function(){}).then(function(){
+      alert('Done. Nothing is left in this browser.');
+      location.reload();
+    });
+  });
+})();
+/* ifyi-wipe:end */
 /* one-time de-brand migration (2026-05-25): copy legacy gmiau_* localStorage
    keys to their ifyi_* equivalents so saved theme/font/pins survive. Idempotent. */
 (function(){try{var ks=[];for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);
@@ -676,6 +720,18 @@ if(localStorage.getItem(nk)===null)localStorage.setItem(nk,localStorage.getItem(
     // carries its own copies). Every tool that inlines ifyi-settings.js IS a
     // GMIAU-shell tool, so the injector is removed here canonically.
     hdr.querySelectorAll('.gmiau-hdr-actions, .gmiau-hdr-action').forEach((n) => n.remove());
+    // The one header action every tool keeps: on the website the site footer
+    // carries it instead, because the tool header is hidden there.
+    if (!hdr.querySelector('[data-ifyi-wipe]') && !document.querySelector('footer [data-ifyi-wipe]')){
+      const box = document.createElement('div');
+      box.className = 'gmiau-hdr-actions';
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'hbtn gmiau-hdr-action';
+      b.setAttribute('data-ifyi-wipe', '');
+      b.style.background = 'transparent'; b.style.cursor = 'pointer';
+      b.textContent = 'Remove all data from this device';
+      box.appendChild(b); hdr.appendChild(box);
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', injectHeaderActions, { once: true });
   else injectHeaderActions();
@@ -1376,7 +1432,7 @@ code,pre,kbd,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospa
 })(window);
 </script></head>
 <body>
-<header class="ifyi-topbar"><a class="ifyi-brand" href="/lawyer/"><svg viewBox='0 0 64 64' width='26' height='26' aria-hidden='true'><rect width='64' height='64' rx='14' fill='var(--accent)'/><path d='M18 18l12 14-12 14' fill='none' stroke='var(--accent-btn-text)' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg><img class="ifyi-glyph" src="icons/icon.svg" alt="" width="24" height="24" onerror="this.remove()"> immigration.fyi</a><span class="ifyi-toolname">Configuration Editor</span><button class="ifyi-backbtn" type="button" hidden aria-label="Back to the previous page" title="Back">←</button><span class="ifyi-sp"></span><span class="ifyi-tools"><button type="button" aria-haspopup="true">Tools</button><div><div><p><a class="ifyi-door" href="/lawyer/">Casework</a></p><a href="/asylum-interview-reviewer/">Asylum Interview Reviewer</a><a href="/auditor/">Auditor</a><a href="/bundle-builder/">Bundle Builder</a><a href="/cw-form-completion/">CW Form Completion</a><a href="/caselaw-finder/">Case Law Finder</a><a href="/chronology-drafter/">Chronology Drafter</a><a href="/compiler/">Compiler</a><a href="/country-schedule/">Country Schedule</a><a href="/dates/">Date Conversions</a><a href="/document-compare/">Document Compare</a><a href="/document-notepad/">Document Notepad</a><a href="/evidence-exhibitor/">Evidence Exhibitor</a><a href="/evidence-matrix/">Evidence Matrix</a><a href="/filer/">Filer</a><a href="/genogram-generator/">Genogram Generator</a><a href="/gov.uk-archive-checker/">Gov.UK Archive Check</a><a href="/image-annotator/">Image Annotator</a><a href="/passage-picker/">Passage Picker</a></div></div></span></header>
+<header class="ifyi-topbar"><a class="ifyi-brand" href="/lawyer/"><svg viewBox='0 0 64 64' width='26' height='26' aria-hidden='true'><rect width='64' height='64' rx='14' fill='var(--accent)'/><path d='M18 18l12 14-12 14' fill='none' stroke='var(--accent-btn-text)' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg><img class="ifyi-glyph" src="icons/icon.svg" alt="" width="24" height="24" onerror="this.remove()"> immigration.fyi</a><span class="ifyi-toolname">Configuration Editor</span><button class="ifyi-backbtn" type="button" hidden aria-label="Back to the previous page" title="Back">←</button><span class="ifyi-sp"></span><span class="ifyi-tools"><button type="button" aria-haspopup="true">Tools</button><div><div><p><a class="ifyi-door" href="/lawyer/">Casework</a></p><a href="/asylum-interview-reviewer/">Asylum Interview Reviewer</a><a href="/auditor/">Auditor</a><a href="/bundle-builder/">Bundle Builder</a><a href="/cw-form-completion/">CW Form Completion</a><a href="/caselaw-finder/">Case Law Finder</a><a href="/compiler/">Compiler</a><a href="/country-schedule/">Country Schedule</a><a href="/dates/">Date Conversions</a><a href="/document-compare/">Document Compare</a><a href="/evidence-exhibitor/">Evidence Exhibitor</a><a href="/evidence-matrix/">Evidence Matrix</a><a href="/filer/">Filer</a><a href="/genogram-generator/">Genogram Generator</a><a href="/gov.uk-archive-checker/">Gov.UK Archive Check</a><a href="/image-annotator/">Image Annotator</a></div></div></span></header>
 <div class="wrapper">
 
  <header>
@@ -1412,11 +1468,11 @@ code,pre,kbd,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospa
  <h2>Caseworker (user)</h2>
  <p class="sec-hint">Who you are. <code>user.name</code> is the single source of truth for the caseworker name and is mirrored to the top-level <code>caseworkerName</code> automatically on export.</p>
  <div class="sec-grid">
- <label class="fld"><span>Name *</span><input class="fi" id="c-user-name" placeholder="Ryan Bestford" autocomplete="off"></label>
+ <label class="fld"><span>Name *</span><input class="fi" id="c-user-name" placeholder="Ivanka Trump" autocomplete="off"></label>
  <label class="fld"><span>Job title</span><input class="fi" id="c-user-jobTitle" placeholder="Solicitor" autocomplete="off"></label>
  <label class="fld"><span>Telephone</span><input class="fi" id="c-user-telephone" placeholder="0161 769 8821" autocomplete="off"></label>
  <label class="fld"><span>Email</span><input class="fi" id="c-user-email" placeholder="ryan@gmiau.org" autocomplete="off"></label>
- <label class="fld wide"><span>Signature image path</span><input class="fi" id="c-user-signatureImagePath" placeholder="$HOME/Work/Signatures/Ryan_Bestford_Signature.png" autocomplete="off"></label>
+ <label class="fld wide"><span>Signature image path</span><input class="fi" id="c-user-signatureImagePath" placeholder="$HOME/Work/Signatures/Ivanka_Trump_Signature.png" autocomplete="off"></label>
  <label class="fld"><span>Signature width (cm)</span><input class="fi" id="c-user-signatureWidthCm" type="number" step="0.1" placeholder="4.0" autocomplete="off"></label>
  <label class="fld"><span>Signature height (cm)</span><input class="fi" id="c-user-signatureHeightCm" type="number" step="0.1" placeholder="1.5" autocomplete="off"></label>
  <label class="fld wide"><span>Embed signature image <span style="font-weight:400;color:var(--muted)">: stored in <code>user.signatureImageData</code> so the picture travels with this config (a path can't)</span></span>
@@ -1638,7 +1694,7 @@ code,pre,kbd,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospa
  <p>Entirely in your browser: nothing is sent anywhere. The file picker reads and writes a local file you choose. The imported config is also cached for other GMIAU tools opened on the same hostname.</p>
  <details>
  <summary>Specification (CONFIG-SPEC)</summary>
- <pre class="gmiau-spec" data-spec="CONFIG-SPEC.md" data-bytes="46449"># CONFIG-SPEC.md
+ <pre class="gmiau-spec" data-spec="CONFIG-SPEC.md" data-bytes="46446"># CONFIG-SPEC.md
 
 **Status:** v1.0: drafted 2026-05-09 in the One File consolidation session.
 **Companion:** `~/Notes/03 Resources/Reference/Letter Reference.md` (CLI side); `~/Notes/00 Inbox/GMIAU config consolidation - migration plan.md` (provenance).
@@ -1677,15 +1733,15 @@ Future multi-user support: the `-RB` slug is generated from the caseworker&#x27;
  &quot;schema&quot;: &quot;gmiau-config/1&quot;, // §3, required
 
  //: Identity: &quot;user&quot;: { // §5: caseworker
- &quot;name&quot;: &quot;Ryan Bestford&quot;,
+ &quot;name&quot;: &quot;Ivanka Trump&quot;,
  &quot;jobTitle&quot;: &quot;Solicitor&quot;,
  &quot;telephone&quot;: &quot;0161 769 8821&quot;,
  &quot;email&quot;: &quot;ryan@gmiau.org&quot;,
- &quot;signatureImagePath&quot;: &quot;$HOME/Work/Signatures/Ryan_Bestford_Signature.png&quot;,
+ &quot;signatureImagePath&quot;: &quot;$HOME/Work/Signatures/Ivanka_Trump_Signature.png&quot;,
  &quot;signatureWidthCm&quot;: 4.0,
  &quot;signatureHeightCm&quot;: 1.5
  },
- &quot;caseworkerName&quot;: &quot;Ryan Bestford&quot;, // §5, back-compat mirror of user.name
+ &quot;caseworkerName&quot;: &quot;Ivanka Trump&quot;, // §5, back-compat mirror of user.name
 
  //: Filesystem: &quot;paths&quot;: { // §6: every shared filesystem location
  &quot;gmiauRoot&quot;: &quot;~/GMIAU&quot;,
@@ -3083,6 +3139,50 @@ footer[data-ifyi-footer] p{margin:.35em 0!important;padding:0!important;
   color:var(--muted)!important;font-size:.82rem!important;max-width:none!important}
 </style><footer data-ifyi-footer>
   <p>Free and open source &middot; Hosted in the EU by Codeberg</p>
+<p><button type="button" data-ifyi-wipe style="font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:999px;padding:4px 14px;cursor:pointer">Remove all data from this device</button></p><script data-ifyi-wipe-js>/* ifyi-wipe:start */
+/* "Remove all data from this device" (RB 2026-10-29). One handler for every
+ * [data-ifyi-wipe] button: the site footer carries one on every page, the
+ * offline copies one in the header. It empties localStorage, sessionStorage,
+ * IndexedDB and the offline cache for this origin, then reloads. The site
+ * footer copies this block out of ifyi-settings.js, so it lives here once. */
+(function(){
+  if (window.__ifyiWipeBound) return;
+  window.__ifyiWipeBound = true;
+  document.addEventListener('click', function(e){
+    var b = e.target && e.target.closest && e.target.closest('[data-ifyi-wipe]');
+    if (!b) return;
+    e.preventDefault();
+    var offline = location.protocol === 'file:';
+    var what = offline
+      ? 'everything saved in this browser by tools opened from files on this computer'
+      : 'everything immigration.fyi has saved in this browser';
+    if (!confirm('Remove ' + what + '?\n\nThat is case details, notes and imported files in every tool, '
+               + 'your settings and your caseworker config. It cannot be undone.')) return;
+    try { localStorage.clear(); } catch(_){}
+    try { sessionStorage.clear(); } catch(_){}
+    var jobs = [];
+    try {
+      if (window.indexedDB && indexedDB.databases)
+        jobs.push(indexedDB.databases().then(function(list){
+          return Promise.all(list.map(function(d){ return new Promise(function(done){
+            var q = indexedDB.deleteDatabase(d.name);
+            q.onsuccess = q.onerror = q.onblocked = function(){ done(); };
+          }); }));
+        }));
+    } catch(_){}
+    try {
+      if (window.caches)
+        jobs.push(caches.keys().then(function(keys){
+          return Promise.all(keys.map(function(k){ return caches.delete(k); }));
+        }));
+    } catch(_){}
+    Promise.all(jobs).catch(function(){}).then(function(){
+      alert('Done. Nothing is left in this browser.');
+      location.reload();
+    });
+  });
+})();
+/* ifyi-wipe:end */</script>
 </footer><style data-ifyi-protidy>
 header:not(.ifyi-topbar) h1,
 .hdr-tag, .hdr-title, .bar-title,
@@ -3105,6 +3205,11 @@ header:not(.ifyi-topbar):not(:has(button:not(#theme-toggle):not([hidden]), input
 <script data-ifyi-cs-share>
 (function(){
   var KEY = 'ifyi_case_summary_shared';
+  // Until the tab closes only (RB 2026-10-29). A copy an older build saved
+  // for good is moved into this tab and deleted.
+  try { var _old = localStorage.getItem(KEY);
+        if (_old !== null){ if (sessionStorage.getItem(KEY) === null) sessionStorage.setItem(KEY, _old);
+                            localStorage.removeItem(KEY); } } catch(e){}
   function flagOn(){
     try { if (window.ifyiConfigGet)
       return !!ifyiConfigGet('caseSummary.shareAcrossTools', true); } catch(e){}
@@ -3126,7 +3231,7 @@ header:not(.ifyi-topbar):not(:has(button:not(#theme-toggle):not([hidden]), input
       try {
         if (flagOn() && file && file.arrayBuffer && file.size < 4000000)
           file.arrayBuffer().then(function(buf){
-            localStorage.setItem(KEY, JSON.stringify(
+            sessionStorage.setItem(KEY, JSON.stringify(
               {name: file.name, type: file.type || '', data: b64(buf)}));
           }).catch(function(){});
       } catch(e){}
@@ -3141,7 +3246,7 @@ header:not(.ifyi-topbar):not(:has(button:not(#theme-toggle):not([hidden]), input
     var inp = document.getElementById('case-summary-file');
     if (!inp) return;
     var raw = null;
-    try { raw = localStorage.getItem(KEY); } catch(e){}
+    try { raw = sessionStorage.getItem(KEY); } catch(e){}
     if (!raw) return;
     var rec; try { rec = JSON.parse(raw); } catch(e){ return; }
     if (!rec || !rec.data) return;
@@ -3165,7 +3270,7 @@ header:not(.ifyi-topbar):not(:has(button:not(#theme-toggle):not([hidden]), input
       } catch(e){}
     };
     clear.onclick = function(){
-      try { localStorage.removeItem(KEY); } catch(e){}
+      try { sessionStorage.removeItem(KEY); } catch(e){}
       strip.remove();
     };
     strip.appendChild(label); strip.appendChild(use); strip.appendChild(clear);

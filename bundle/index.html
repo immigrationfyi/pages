@@ -717,7 +717,7 @@ code,pre,kbd,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospa
  </div>
  <div class="field full">
  <label for="m_appellant">Appellant's name(s) (one per line)</label>
- <textarea id="m_appellant" rows="2" placeholder="e.g. Donald Trump&#10;Ryan Bestford"></textarea>
+ <textarea id="m_appellant" rows="2" placeholder="e.g. Donald Trump&#10;Melania Trump"></textarea>
  <div class="cb-row">
  <label class="cb"><input type="checkbox" id="m_appellant_num"> Multiple appellants (number A1, A2…)</label>
  <label class="cb"><input type="checkbox" id="m_appellant_anon"> Anonymise (use initials)</label>
@@ -784,6 +784,50 @@ footer[data-ifyi-footer] p{margin:.35em 0!important;padding:0!important;
   <p>Nothing here is legal advice. These are general tools to help you prepare
      your own case. Where you can, get advice from a regulated adviser.</p>
   <p>Free and open source &middot; Hosted in the EU by Codeberg &middot; <a rel="me" href="https://social.lol/@ryanbestford">Mastodon</a></p>
+<p><button type="button" data-ifyi-wipe style="font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:999px;padding:4px 14px;cursor:pointer">Remove all data from this device</button></p><script data-ifyi-wipe-js>/* ifyi-wipe:start */
+/* "Remove all data from this device" (RB 2026-10-29). One handler for every
+ * [data-ifyi-wipe] button: the site footer carries one on every page, the
+ * offline copies one in the header. It empties localStorage, sessionStorage,
+ * IndexedDB and the offline cache for this origin, then reloads. The site
+ * footer copies this block out of ifyi-settings.js, so it lives here once. */
+(function(){
+  if (window.__ifyiWipeBound) return;
+  window.__ifyiWipeBound = true;
+  document.addEventListener('click', function(e){
+    var b = e.target && e.target.closest && e.target.closest('[data-ifyi-wipe]');
+    if (!b) return;
+    e.preventDefault();
+    var offline = location.protocol === 'file:';
+    var what = offline
+      ? 'everything saved in this browser by tools opened from files on this computer'
+      : 'everything immigration.fyi has saved in this browser';
+    if (!confirm('Remove ' + what + '?\n\nThat is case details, notes and imported files in every tool, '
+               + 'your settings and your caseworker config. It cannot be undone.')) return;
+    try { localStorage.clear(); } catch(_){}
+    try { sessionStorage.clear(); } catch(_){}
+    var jobs = [];
+    try {
+      if (window.indexedDB && indexedDB.databases)
+        jobs.push(indexedDB.databases().then(function(list){
+          return Promise.all(list.map(function(d){ return new Promise(function(done){
+            var q = indexedDB.deleteDatabase(d.name);
+            q.onsuccess = q.onerror = q.onblocked = function(){ done(); };
+          }); }));
+        }));
+    } catch(_){}
+    try {
+      if (window.caches)
+        jobs.push(caches.keys().then(function(keys){
+          return Promise.all(keys.map(function(k){ return caches.delete(k); }));
+        }));
+    } catch(_){}
+    Promise.all(jobs).catch(function(){}).then(function(){
+      alert('Done. Nothing is left in this browser.');
+      location.reload();
+    });
+  });
+})();
+/* ifyi-wipe:end */</script>
 </footer>
 </div>
 

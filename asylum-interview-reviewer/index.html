@@ -314,6 +314,50 @@ table { max-width: 100%; }
 </script>
 <script>
 /* inlined from immigrationfyi-tools/scripts/ifyi-settings.js */
+/* ifyi-wipe:start */
+/* "Remove all data from this device" (RB 2026-10-29). One handler for every
+ * [data-ifyi-wipe] button: the site footer carries one on every page, the
+ * offline copies one in the header. It empties localStorage, sessionStorage,
+ * IndexedDB and the offline cache for this origin, then reloads. The site
+ * footer copies this block out of ifyi-settings.js, so it lives here once. */
+(function(){
+  if (window.__ifyiWipeBound) return;
+  window.__ifyiWipeBound = true;
+  document.addEventListener('click', function(e){
+    var b = e.target && e.target.closest && e.target.closest('[data-ifyi-wipe]');
+    if (!b) return;
+    e.preventDefault();
+    var offline = location.protocol === 'file:';
+    var what = offline
+      ? 'everything saved in this browser by tools opened from files on this computer'
+      : 'everything immigration.fyi has saved in this browser';
+    if (!confirm('Remove ' + what + '?\n\nThat is case details, notes and imported files in every tool, '
+               + 'your settings and your caseworker config. It cannot be undone.')) return;
+    try { localStorage.clear(); } catch(_){}
+    try { sessionStorage.clear(); } catch(_){}
+    var jobs = [];
+    try {
+      if (window.indexedDB && indexedDB.databases)
+        jobs.push(indexedDB.databases().then(function(list){
+          return Promise.all(list.map(function(d){ return new Promise(function(done){
+            var q = indexedDB.deleteDatabase(d.name);
+            q.onsuccess = q.onerror = q.onblocked = function(){ done(); };
+          }); }));
+        }));
+    } catch(_){}
+    try {
+      if (window.caches)
+        jobs.push(caches.keys().then(function(keys){
+          return Promise.all(keys.map(function(k){ return caches.delete(k); }));
+        }));
+    } catch(_){}
+    Promise.all(jobs).catch(function(){}).then(function(){
+      alert('Done. Nothing is left in this browser.');
+      location.reload();
+    });
+  });
+})();
+/* ifyi-wipe:end */
 /* one-time de-brand migration (2026-05-25): copy legacy gmiau_* localStorage
    keys to their ifyi_* equivalents so saved theme/font/pins survive. Idempotent. */
 (function(){try{var ks=[];for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);
@@ -677,6 +721,18 @@ if(localStorage.getItem(nk)===null)localStorage.setItem(nk,localStorage.getItem(
     // carries its own copies). Every tool that inlines ifyi-settings.js IS a
     // GMIAU-shell tool, so the injector is removed here canonically.
     hdr.querySelectorAll('.gmiau-hdr-actions, .gmiau-hdr-action').forEach((n) => n.remove());
+    // The one header action every tool keeps: on the website the site footer
+    // carries it instead, because the tool header is hidden there.
+    if (!hdr.querySelector('[data-ifyi-wipe]') && !document.querySelector('footer [data-ifyi-wipe]')){
+      const box = document.createElement('div');
+      box.className = 'gmiau-hdr-actions';
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'hbtn gmiau-hdr-action';
+      b.setAttribute('data-ifyi-wipe', '');
+      b.style.background = 'transparent'; b.style.cursor = 'pointer';
+      b.textContent = 'Remove all data from this device';
+      box.appendChild(b); hdr.appendChild(box);
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', injectHeaderActions, { once: true });
   else injectHeaderActions();
@@ -1664,7 +1720,7 @@ code,pre,kbd,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospa
 })(window);
 </script></head>
 <body>
-<header class="ifyi-topbar"><a class="ifyi-brand" href="/lawyer/"><svg viewBox='0 0 64 64' width='26' height='26' aria-hidden='true'><rect width='64' height='64' rx='14' fill='var(--accent)'/><path d='M18 18l12 14-12 14' fill='none' stroke='var(--accent-btn-text)' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg><img class="ifyi-glyph" src="icons/icon.svg" alt="" width="24" height="24" onerror="this.remove()"> immigration.fyi</a><span class="ifyi-toolname">Asylum Interview Reviewer</span><button class="ifyi-backbtn" type="button" hidden aria-label="Back to the previous page" title="Back">←</button><span class="ifyi-sp"></span><span class="ifyi-tools"><button type="button" aria-haspopup="true">Tools</button><div><div><p><a class="ifyi-door" href="/lawyer/">Casework</a></p><b aria-current="page">Asylum Interview Reviewer</b><a href="/auditor/">Auditor</a><a href="/bundle-builder/">Bundle Builder</a><a href="/cw-form-completion/">CW Form Completion</a><a href="/caselaw-finder/">Case Law Finder</a><a href="/chronology-drafter/">Chronology Drafter</a><a href="/compiler/">Compiler</a><a href="/country-schedule/">Country Schedule</a><a href="/dates/">Date Conversions</a><a href="/document-compare/">Document Compare</a><a href="/document-notepad/">Document Notepad</a><a href="/evidence-exhibitor/">Evidence Exhibitor</a><a href="/evidence-matrix/">Evidence Matrix</a><a href="/filer/">Filer</a><a href="/genogram-generator/">Genogram Generator</a><a href="/gov.uk-archive-checker/">Gov.UK Archive Check</a><a href="/image-annotator/">Image Annotator</a><a href="/passage-picker/">Passage Picker</a></div></div></span></header>
+<header class="ifyi-topbar"><a class="ifyi-brand" href="/lawyer/"><svg viewBox='0 0 64 64' width='26' height='26' aria-hidden='true'><rect width='64' height='64' rx='14' fill='var(--accent)'/><path d='M18 18l12 14-12 14' fill='none' stroke='var(--accent-btn-text)' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg><img class="ifyi-glyph" src="icons/icon.svg" alt="" width="24" height="24" onerror="this.remove()"> immigration.fyi</a><span class="ifyi-toolname">Asylum Interview Reviewer</span><button class="ifyi-backbtn" type="button" hidden aria-label="Back to the previous page" title="Back">←</button><span class="ifyi-sp"></span><span class="ifyi-tools"><button type="button" aria-haspopup="true">Tools</button><div><div><p><a class="ifyi-door" href="/lawyer/">Casework</a></p><b aria-current="page">Asylum Interview Reviewer</b><a href="/auditor/">Auditor</a><a href="/bundle-builder/">Bundle Builder</a><a href="/cw-form-completion/">CW Form Completion</a><a href="/caselaw-finder/">Case Law Finder</a><a href="/compiler/">Compiler</a><a href="/country-schedule/">Country Schedule</a><a href="/dates/">Date Conversions</a><a href="/document-compare/">Document Compare</a><a href="/evidence-exhibitor/">Evidence Exhibitor</a><a href="/evidence-matrix/">Evidence Matrix</a><a href="/filer/">Filer</a><a href="/genogram-generator/">Genogram Generator</a><a href="/gov.uk-archive-checker/">Gov.UK Archive Check</a><a href="/image-annotator/">Image Annotator</a></div></div></span></header>
 
 <div class="top-bar">
  <div>
@@ -1977,6 +2033,19 @@ const $$ = id => document.getElementById(id);
 const noteArea = $$('noteArea');
 const NOTES_KEY = 'asylum_reviewer_notes';            // the old plain-text notes
 const NOTES_HTML_KEY = 'asylum_reviewer_notes_html';
+// Client material lasts until the tab closes (RB 2026-10-29): sessionStorage,
+// not localStorage. A copy an older build left in localStorage moves across
+// once and is deleted, so nothing is lost mid-case and nothing lingers.
+function _ifyiToSession(k){
+  try {
+    const v = localStorage.getItem(k);
+    if (v !== null){
+      if (sessionStorage.getItem(k) === null) sessionStorage.setItem(k, v);
+      localStorage.removeItem(k);
+    }
+  } catch(e){}
+}
+_ifyiToSession(NOTES_KEY); _ifyiToSession(NOTES_HTML_KEY);
 try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch(e) {}
 
 function escHtml(s) {
@@ -1985,11 +2054,11 @@ function escHtml(s) {
 function saveNotes() {
   // An editor holding only an empty paragraph still counts as blank, so the placeholder shows.
   noteArea.classList.toggle('blank', !noteArea.textContent.trim() && !noteArea.querySelector('li,blockquote,h1,h2,h3'));
-  try { localStorage.setItem(NOTES_HTML_KEY, noteArea.innerHTML); } catch(e) {}
+  try { sessionStorage.setItem(NOTES_HTML_KEY, noteArea.innerHTML); } catch(e) {}
 }
 try {
-  const html = localStorage.getItem(NOTES_HTML_KEY);
-  const plain = localStorage.getItem(NOTES_KEY);
+  const html = sessionStorage.getItem(NOTES_HTML_KEY);
+  const plain = sessionStorage.getItem(NOTES_KEY);
   if (html) noteArea.innerHTML = html;
   else if (plain) {
     noteArea.innerHTML = plain.split(/\n{2,}/).map(p => '<p>' + escHtml(p).replace(/\n/g, '<br>') + '</p>').join('');
@@ -2153,7 +2222,7 @@ function clearNotes() {
   if (!noteArea.textContent.trim() || confirm('Clear all notes? This cannot be undone.')) {
     noteArea.innerHTML = '';
     noteArea.classList.add('blank');
-    try { localStorage.removeItem(NOTES_HTML_KEY); localStorage.removeItem(NOTES_KEY); } catch(e) {}
+    try { sessionStorage.removeItem(NOTES_HTML_KEY); sessionStorage.removeItem(NOTES_KEY); } catch(e) {}
   }
 }
 
@@ -2948,6 +3017,50 @@ footer[data-ifyi-footer] p{margin:.35em 0!important;padding:0!important;
   color:var(--muted)!important;font-size:.82rem!important;max-width:none!important}
 </style><footer data-ifyi-footer>
   <p>Free and open source &middot; Hosted in the EU by Codeberg</p>
+<p><button type="button" data-ifyi-wipe style="font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:999px;padding:4px 14px;cursor:pointer">Remove all data from this device</button></p><script data-ifyi-wipe-js>/* ifyi-wipe:start */
+/* "Remove all data from this device" (RB 2026-10-29). One handler for every
+ * [data-ifyi-wipe] button: the site footer carries one on every page, the
+ * offline copies one in the header. It empties localStorage, sessionStorage,
+ * IndexedDB and the offline cache for this origin, then reloads. The site
+ * footer copies this block out of ifyi-settings.js, so it lives here once. */
+(function(){
+  if (window.__ifyiWipeBound) return;
+  window.__ifyiWipeBound = true;
+  document.addEventListener('click', function(e){
+    var b = e.target && e.target.closest && e.target.closest('[data-ifyi-wipe]');
+    if (!b) return;
+    e.preventDefault();
+    var offline = location.protocol === 'file:';
+    var what = offline
+      ? 'everything saved in this browser by tools opened from files on this computer'
+      : 'everything immigration.fyi has saved in this browser';
+    if (!confirm('Remove ' + what + '?\n\nThat is case details, notes and imported files in every tool, '
+               + 'your settings and your caseworker config. It cannot be undone.')) return;
+    try { localStorage.clear(); } catch(_){}
+    try { sessionStorage.clear(); } catch(_){}
+    var jobs = [];
+    try {
+      if (window.indexedDB && indexedDB.databases)
+        jobs.push(indexedDB.databases().then(function(list){
+          return Promise.all(list.map(function(d){ return new Promise(function(done){
+            var q = indexedDB.deleteDatabase(d.name);
+            q.onsuccess = q.onerror = q.onblocked = function(){ done(); };
+          }); }));
+        }));
+    } catch(_){}
+    try {
+      if (window.caches)
+        jobs.push(caches.keys().then(function(keys){
+          return Promise.all(keys.map(function(k){ return caches.delete(k); }));
+        }));
+    } catch(_){}
+    Promise.all(jobs).catch(function(){}).then(function(){
+      alert('Done. Nothing is left in this browser.');
+      location.reload();
+    });
+  });
+})();
+/* ifyi-wipe:end */</script>
 </footer><style data-ifyi-protidy>
 header:not(.ifyi-topbar) h1,
 .hdr-tag, .hdr-title, .bar-title,
@@ -2970,6 +3083,11 @@ header:not(.ifyi-topbar):not(:has(button:not(#theme-toggle):not([hidden]), input
 <script data-ifyi-cs-share>
 (function(){
   var KEY = 'ifyi_case_summary_shared';
+  // Until the tab closes only (RB 2026-10-29). A copy an older build saved
+  // for good is moved into this tab and deleted.
+  try { var _old = localStorage.getItem(KEY);
+        if (_old !== null){ if (sessionStorage.getItem(KEY) === null) sessionStorage.setItem(KEY, _old);
+                            localStorage.removeItem(KEY); } } catch(e){}
   function flagOn(){
     try { if (window.ifyiConfigGet)
       return !!ifyiConfigGet('caseSummary.shareAcrossTools', true); } catch(e){}
@@ -2991,7 +3109,7 @@ header:not(.ifyi-topbar):not(:has(button:not(#theme-toggle):not([hidden]), input
       try {
         if (flagOn() && file && file.arrayBuffer && file.size < 4000000)
           file.arrayBuffer().then(function(buf){
-            localStorage.setItem(KEY, JSON.stringify(
+            sessionStorage.setItem(KEY, JSON.stringify(
               {name: file.name, type: file.type || '', data: b64(buf)}));
           }).catch(function(){});
       } catch(e){}
@@ -3006,7 +3124,7 @@ header:not(.ifyi-topbar):not(:has(button:not(#theme-toggle):not([hidden]), input
     var inp = document.getElementById('case-summary-file');
     if (!inp) return;
     var raw = null;
-    try { raw = localStorage.getItem(KEY); } catch(e){}
+    try { raw = sessionStorage.getItem(KEY); } catch(e){}
     if (!raw) return;
     var rec; try { rec = JSON.parse(raw); } catch(e){ return; }
     if (!rec || !rec.data) return;
@@ -3030,7 +3148,7 @@ header:not(.ifyi-topbar):not(:has(button:not(#theme-toggle):not([hidden]), input
       } catch(e){}
     };
     clear.onclick = function(){
-      try { localStorage.removeItem(KEY); } catch(e){}
+      try { sessionStorage.removeItem(KEY); } catch(e){}
       strip.remove();
     };
     strip.appendChild(label); strip.appendChild(use); strip.appendChild(clear);

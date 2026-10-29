@@ -3960,7 +3960,7 @@ code,pre,kbd,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospa
 })(window);
 </script></head>
 <body>
-<header class="ifyi-topbar"><a class="ifyi-brand" href="/lawyer/"><svg viewBox='0 0 64 64' width='26' height='26' aria-hidden='true'><rect width='64' height='64' rx='14' fill='var(--accent)'/><path d='M18 18l12 14-12 14' fill='none' stroke='var(--accent-btn-text)' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg><img class="ifyi-glyph" src="icons/icon.svg" alt="" width="24" height="24" onerror="this.remove()"> immigration.fyi</a><span class="ifyi-sisters"><button type="button" class="ifyi-toolname" aria-haspopup="true">Filer<span class="caret">▾</span></button><div><a href="/filer/" class="on" aria-current="page">Filer</a><a href="/auditor/">Auditor</a><a href="/compiler/">Compiler</a></div></span><button class="ifyi-backbtn" type="button" hidden aria-label="Back to the previous page" title="Back">←</button><span class="ifyi-sp"></span><span class="ifyi-tools"><button type="button" aria-haspopup="true">Tools</button><div><div><p><a class="ifyi-door" href="/lawyer/">Casework</a></p><a href="/asylum-interview-reviewer/">Asylum Interview Reviewer</a><a href="/auditor/">Auditor</a><a href="/bundle-builder/">Bundle Builder</a><a href="/cw-form-completion/">CW Form Completion</a><a href="/caselaw-finder/">Case Law Finder</a><a href="/chronology-drafter/">Chronology Drafter</a><a href="/compiler/">Compiler</a><a href="/country-schedule/">Country Schedule</a><a href="/dates/">Date Conversions</a><a href="/document-compare/">Document Compare</a><a href="/document-notepad/">Document Notepad</a><a href="/evidence-exhibitor/">Evidence Exhibitor</a><a href="/evidence-matrix/">Evidence Matrix</a><b aria-current="page">Filer</b><a href="/genogram-generator/">Genogram Generator</a><a href="/gov.uk-archive-checker/">Gov.UK Archive Check</a><a href="/image-annotator/">Image Annotator</a><a href="/passage-picker/">Passage Picker</a></div></div></span></header>
+<header class="ifyi-topbar"><a class="ifyi-brand" href="/lawyer/"><svg viewBox='0 0 64 64' width='26' height='26' aria-hidden='true'><rect width='64' height='64' rx='14' fill='var(--accent)'/><path d='M18 18l12 14-12 14' fill='none' stroke='var(--accent-btn-text)' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg><img class="ifyi-glyph" src="icons/icon.svg" alt="" width="24" height="24" onerror="this.remove()"> immigration.fyi</a><span class="ifyi-sisters"><button type="button" class="ifyi-toolname" aria-haspopup="true">Filer<span class="caret">▾</span></button><div><a href="/filer/" class="on" aria-current="page">Filer</a><a href="/auditor/">Auditor</a><a href="/compiler/">Compiler</a></div></span><button class="ifyi-backbtn" type="button" hidden aria-label="Back to the previous page" title="Back">←</button><span class="ifyi-sp"></span><span class="ifyi-tools"><button type="button" aria-haspopup="true">Tools</button><div><div><p><a class="ifyi-door" href="/lawyer/">Casework</a></p><a href="/asylum-interview-reviewer/">Asylum Interview Reviewer</a><a href="/auditor/">Auditor</a><a href="/bundle-builder/">Bundle Builder</a><a href="/cw-form-completion/">CW Form Completion</a><a href="/caselaw-finder/">Case Law Finder</a><a href="/compiler/">Compiler</a><a href="/country-schedule/">Country Schedule</a><a href="/dates/">Date Conversions</a><a href="/document-compare/">Document Compare</a><a href="/evidence-exhibitor/">Evidence Exhibitor</a><a href="/evidence-matrix/">Evidence Matrix</a><b aria-current="page">Filer</b><a href="/genogram-generator/">Genogram Generator</a><a href="/gov.uk-archive-checker/">Gov.UK Archive Check</a><a href="/image-annotator/">Image Annotator</a></div></div></span></header>
 
 <header>
  <h1 class="title"> Filer</h1>
@@ -5591,7 +5591,7 @@ Phases 6 + 7 completed 2026-05-11; phases 8–11 added 2026-05-11 (v0.5) after t
  <div class="cd-grid">
  <label class="cd-field cd-field-wide">
  <span>Caseworker name (used for the exported conf filename)</span>
- <input type="text" id="cfg-caseworker-name" placeholder="e.g. Ryan Bestford" autocomplete="off">
+ <input type="text" id="cfg-caseworker-name" placeholder="e.g. Ivanka Trump" autocomplete="off">
  </label>
  </div>
 
@@ -5756,7 +5756,7 @@ Phases 6 + 7 completed 2026-05-11; phases 8–11 added 2026-05-11 (v0.5) after t
  </label>
  <label class="cd-field" id="cfg-preparer-custom-field" style="display:none">
  <span>Custom preparer text</span>
- <input type="text" id="cfg-preparer-custom" placeholder="e.g. Ryan Bestford, GMIAU" autocomplete="off">
+ <input type="text" id="cfg-preparer-custom" placeholder="e.g. Ivanka Trump, GMIAU" autocomplete="off">
  </label>
  <label class="cd-field cd-field-wide">
  <span class="anon-lbl" style="cursor:pointer">
@@ -7272,6 +7272,19 @@ const SUFFIX = IS_OFFLINE ? '-offline' : '';
 // cross-tool exhibit counter so FS-001 in Documents feeds FS-002 into Video
 // and so on (see EVIDENCE-EXPORT-SPEC §3).
 const SHARED_KEY = 'ifyi_bundle_shared_v1';
+// Client material lasts until the tab closes (RB 2026-10-29): sessionStorage,
+// not localStorage. A copy an older build left in localStorage moves across
+// once and is deleted, so nothing is lost mid-case and nothing lingers.
+function _ifyiToSession(k){
+  try {
+    const v = localStorage.getItem(k);
+    if (v !== null){
+      if (sessionStorage.getItem(k) === null) sessionStorage.setItem(k, v);
+      localStorage.removeItem(k);
+    }
+  } catch(e){}
+}
+_ifyiToSession(SHARED_KEY);
 // (Custom-masthead constants + per-exhibit cover renderers stripped 2026-05-10
 //: Filer ships its own cover renderer in Phase 4. _resolveMasthead and
 // _drawCoverMastheadPdfLib lived here when the file was a Bundle-Builder clone.)
@@ -7336,7 +7349,7 @@ const _OUTPUT_FORMAT_VALID = new Set(['pdf', 'zip']);
 // Cover-title options (FILER-SPEC §3.c). '' = no title (default).
 const _COVER_TITLE_VALID = new Set(['', 'ESCAPE CASE', 'FILE TRANSFER', 'FILE REVIEW', 'AUDIT', 'PEER REVIEW']);
 try {
-  const s = JSON.parse(localStorage.getItem(SHARED_KEY) || '{}');
+  const s = JSON.parse(sessionStorage.getItem(SHARED_KEY) || '{}');
   if (s && typeof s === 'object'){
     for (const k of Object.keys(shared)){
       if (typeof s[k] === 'string'){
@@ -7443,7 +7456,7 @@ const prepEl = document.getElementById('preparer-name');
 shared.preparer = ifyiConfig.preparerDefault || 'GMIAU';
 if (prepEl) prepEl.value = shared.preparer || '';
 function saveShared(){
-  try{ localStorage.setItem(SHARED_KEY, JSON.stringify(shared)); }catch(e){}
+  try{ sessionStorage.setItem(SHARED_KEY, JSON.stringify(shared)); }catch(e){}
 }
 function pushShared(frame, tool){
   if (!frame || !tool) return;
@@ -8309,7 +8322,7 @@ async function convertCaseSummaryPDF(file){
 
 // Strip common honorific prefixes (Mr / Mrs / Miss / Ms / Mx / Dr / Prof /
 // Sir / Lord / Lady / Rev) from a name. Trailing dot / comma is allowed
-// after the title: covers "Mr Ryan Bestford", "Mr. Ryan", "Mr, Ryan".
+// after the title: covers "Mr Donald Trump", "Mr. Donald", "Mr, Donald".
 function _stripTitle(raw){ return (window.GmiauCaseSummary&&window.GmiauCaseSummary.stripTitle)?window.GmiauCaseSummary.stripTitle(raw):String(raw||'').trim(); }
 
 // Normalise a name as it arrives from a Case Summary (PDF or JSON). The
@@ -13683,6 +13696,50 @@ footer[data-ifyi-footer] p{margin:.35em 0!important;padding:0!important;
   color:var(--muted)!important;font-size:.82rem!important;max-width:none!important}
 </style><footer data-ifyi-footer>
   <p>Free and open source &middot; Hosted in the EU by Codeberg</p>
+<p><button type="button" data-ifyi-wipe style="font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:999px;padding:4px 14px;cursor:pointer">Remove all data from this device</button></p><script data-ifyi-wipe-js>/* ifyi-wipe:start */
+/* "Remove all data from this device" (RB 2026-10-29). One handler for every
+ * [data-ifyi-wipe] button: the site footer carries one on every page, the
+ * offline copies one in the header. It empties localStorage, sessionStorage,
+ * IndexedDB and the offline cache for this origin, then reloads. The site
+ * footer copies this block out of ifyi-settings.js, so it lives here once. */
+(function(){
+  if (window.__ifyiWipeBound) return;
+  window.__ifyiWipeBound = true;
+  document.addEventListener('click', function(e){
+    var b = e.target && e.target.closest && e.target.closest('[data-ifyi-wipe]');
+    if (!b) return;
+    e.preventDefault();
+    var offline = location.protocol === 'file:';
+    var what = offline
+      ? 'everything saved in this browser by tools opened from files on this computer'
+      : 'everything immigration.fyi has saved in this browser';
+    if (!confirm('Remove ' + what + '?\n\nThat is case details, notes and imported files in every tool, '
+               + 'your settings and your caseworker config. It cannot be undone.')) return;
+    try { localStorage.clear(); } catch(_){}
+    try { sessionStorage.clear(); } catch(_){}
+    var jobs = [];
+    try {
+      if (window.indexedDB && indexedDB.databases)
+        jobs.push(indexedDB.databases().then(function(list){
+          return Promise.all(list.map(function(d){ return new Promise(function(done){
+            var q = indexedDB.deleteDatabase(d.name);
+            q.onsuccess = q.onerror = q.onblocked = function(){ done(); };
+          }); }));
+        }));
+    } catch(_){}
+    try {
+      if (window.caches)
+        jobs.push(caches.keys().then(function(keys){
+          return Promise.all(keys.map(function(k){ return caches.delete(k); }));
+        }));
+    } catch(_){}
+    Promise.all(jobs).catch(function(){}).then(function(){
+      alert('Done. Nothing is left in this browser.');
+      location.reload();
+    });
+  });
+})();
+/* ifyi-wipe:end */</script>
 </footer><style data-ifyi-protidy>
 header:not(.ifyi-topbar) h1,
 .hdr-tag, .hdr-title, .bar-title,
@@ -13705,6 +13762,11 @@ header:not(.ifyi-topbar):not(:has(button:not(#theme-toggle):not([hidden]), input
 <script data-ifyi-cs-share>
 (function(){
   var KEY = 'ifyi_case_summary_shared';
+  // Until the tab closes only (RB 2026-10-29). A copy an older build saved
+  // for good is moved into this tab and deleted.
+  try { var _old = localStorage.getItem(KEY);
+        if (_old !== null){ if (sessionStorage.getItem(KEY) === null) sessionStorage.setItem(KEY, _old);
+                            localStorage.removeItem(KEY); } } catch(e){}
   function flagOn(){
     try { if (window.ifyiConfigGet)
       return !!ifyiConfigGet('caseSummary.shareAcrossTools', true); } catch(e){}
@@ -13726,7 +13788,7 @@ header:not(.ifyi-topbar):not(:has(button:not(#theme-toggle):not([hidden]), input
       try {
         if (flagOn() && file && file.arrayBuffer && file.size < 4000000)
           file.arrayBuffer().then(function(buf){
-            localStorage.setItem(KEY, JSON.stringify(
+            sessionStorage.setItem(KEY, JSON.stringify(
               {name: file.name, type: file.type || '', data: b64(buf)}));
           }).catch(function(){});
       } catch(e){}
@@ -13741,7 +13803,7 @@ header:not(.ifyi-topbar):not(:has(button:not(#theme-toggle):not([hidden]), input
     var inp = document.getElementById('case-summary-file');
     if (!inp) return;
     var raw = null;
-    try { raw = localStorage.getItem(KEY); } catch(e){}
+    try { raw = sessionStorage.getItem(KEY); } catch(e){}
     if (!raw) return;
     var rec; try { rec = JSON.parse(raw); } catch(e){ return; }
     if (!rec || !rec.data) return;
@@ -13765,7 +13827,7 @@ header:not(.ifyi-topbar):not(:has(button:not(#theme-toggle):not([hidden]), input
       } catch(e){}
     };
     clear.onclick = function(){
-      try { localStorage.removeItem(KEY); } catch(e){}
+      try { sessionStorage.removeItem(KEY); } catch(e){}
       strip.remove();
     };
     strip.appendChild(label); strip.appendChild(use); strip.appendChild(clear);
