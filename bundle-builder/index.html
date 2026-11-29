@@ -2569,6 +2569,34 @@ async function gmiauApplyOverlays(pdfDoc, pdfFont, skipPages) {
 // entered. Surfaces encryption failures by re-throwing so the build flow's
 // catch sets a useful status: silent fallback would mean the caseworker
 // downloads an unencrypted PDF thinking it was locked.
+// Index-only copy (Case Details → Extra files, RB 2026-11-29): the first
+// `ciPages` pages of the finished bundle (cover + index), saved beside it as
+// "<bundle> index.pdf". Page references in the index stay those of the full
+// bundle, which is the point. Link annotations are dropped: their targets are
+// pages this file does not have, and copying them would drag those pages'
+// objects in as dead weight. Locked like the bundle when locking is on.
+// Never fails the build: the full bundle is already saved.
+window.ifyiSaveIndexOnly = async function(finalDoc, ciPages, bundleName){
+  try{
+    const { PDFDocument, PDFName } = PDFLib;
+    const n = Math.min(ciPages | 0, finalDoc.getPageCount());
+    if (n < 1) return false;
+    const out = await PDFDocument.create();
+    const pages = await out.copyPages(finalDoc, Array.from({ length: n }, (_, i) => i));
+    for (const pg of pages){ pg.node.delete(PDFName.of('Annots')); out.addPage(pg); }
+    const base = String(bundleName || 'Bundle').replace(/\.pdf$/i, '');
+    try { out.setTitle((finalDoc.getTitle() || base) + ' (index)'); } catch(_){}
+    out.setCreator('GMIAU Bundle Builder');
+    let bytes = await out.save();
+    if (window.ifyiBundleOptions?.().lockEnabled) bytes = await _gmiauMaybeLockBytes(bytes);
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = base + ' index.pdf';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 15000);
+    return true;
+  }catch(e){ console.warn('[bundle-builder] index-only copy failed', e); return false; }
+};
 async function _gmiauMaybeLockBytes(bytes) {
   const opts = (typeof window.ifyiBundleOptions === 'function')
     ? window.ifyiBundleOptions() : {};
@@ -4750,6 +4778,16 @@ code,pre,kbd,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospa
  Hidden input kept so pushShared() / shared.preparer wiring still
  works without DOM-changes elsewhere. -->
  <input type="hidden" id="preparer-name">
+
+ <h2>Extra files</h2>
+ <div class="cd-grid">
+ <div class="cd-field cd-field-wide">
+ <label class="anon-lbl" title="Saves a second PDF beside the bundle holding only its cover and index pages.">
+ <input type="checkbox" id="cd-index-only"> Also save an <strong>index-only</strong> copy (cover and index pages)
+ </label>
+ <span class="cd-hint">Built with the bundle and saved beside it as "… index.pdf": the cover and index exactly as they are in the full bundle, page numbers and all, without the documents. The index links are taken out, as they would point at pages that are not in that file.</span>
+ </div>
+ </div>
 
  <h2>Document protection</h2>
  <div class="cd-grid">
@@ -7039,6 +7077,8 @@ async function buildBundle(){
     a.href=url; a.download=`${_slug}-${appealNo.replace(/\//g,'-')}.pdf`;
     document.body.appendChild(a);a.click();document.body.removeChild(a);
     setTimeout(()=>URL.revokeObjectURL(url),15000);
+    // Index-only copy beside it, when ticked (Case Details → Extra files).
+    if (window.ifyiBundleOptions?.().indexOnlyCopy) await window.ifyiSaveIndexOnly(finalDoc, ciPages, a.download);
 
     setStatus(`✓  Bundle ready: ${docOrder.length} documents, ${finalDoc.getPageCount()} pages`,'ok');
     window.gmiauRescueReport && window.gmiauRescueReport();
@@ -9413,6 +9453,8 @@ async function buildBundle(){
     a.href=url; a.download=`${_slug}-${appealNo.replace(/\//g,'-')}.pdf`;
     document.body.appendChild(a);a.click();document.body.removeChild(a);
     setTimeout(()=>URL.revokeObjectURL(url),15000);
+    // Index-only copy beside it, when ticked (Case Details → Extra files).
+    if (window.ifyiBundleOptions?.().indexOnlyCopy) await window.ifyiSaveIndexOnly(finalDoc, ciPages, a.download);
 
     setStatus(`✓  Bundle ready: ${docOrder.length} documents, ${finalDoc.getPageCount()} pages`,'ok');
     window.gmiauRescueReport && window.gmiauRescueReport();
@@ -11716,6 +11758,8 @@ async function buildBundle(){
       : `${_slug}.pdf`;
     document.body.appendChild(a);a.click();document.body.removeChild(a);
     setTimeout(()=>URL.revokeObjectURL(url),15000);
+    // Index-only copy beside it, when ticked (Case Details → Extra files).
+    if (window.ifyiBundleOptions?.().indexOnlyCopy) await window.ifyiSaveIndexOnly(finalDoc, ciPages, a.download);
 
     setStatus(`✓  Bundle ready: ${docOrder.length} documents, ${finalDoc.getPageCount()} pages`,'ok');
     window.gmiauRescueReport && window.gmiauRescueReport();
@@ -13790,6 +13834,8 @@ async function buildBundle(){
     a.href=url; a.download=`${_slug}-${appealNo.replace(/\//g,'-')}.pdf`;
     document.body.appendChild(a);a.click();document.body.removeChild(a);
     setTimeout(()=>URL.revokeObjectURL(url),15000);
+    // Index-only copy beside it, when ticked (Case Details → Extra files).
+    if (window.ifyiBundleOptions?.().indexOnlyCopy) await window.ifyiSaveIndexOnly(finalDoc, ciPages, a.download);
 
     setStatus(`✓  Bundle ready: ${docOrder.length} documents, ${finalDoc.getPageCount()} pages`,'ok');
     window.gmiauRescueReport && window.gmiauRescueReport();
@@ -15384,7 +15430,7 @@ function _drawCoverMastheadPdfLib({ drawL, drawR, fR, fB, FS, mX, L, isJR, isUT,
   }
   return y;
 }
-const shared = { gmiau:'', matter:'', name:'', preparer:'', matterType:'', respondent:'', jrCourt:'', bundleTitle:'', jrMatterLine:'auto', jrMatterLineOther:'', jrPartyList:'classic', jrLitigationFriend:'', jrHeadingUppercase:false, appealBundleType:'ftt', applicationCaseType:'further_submissions', applicationCoverTitle:'', applicationPaginate:true, paginateFromCover:false, pageNumCoverStamp:'all', applicationDependants:'', applicationHasDependants:false, jrDefendant:'The Secretary of State for the Home Department', anonymity:'none', numberParties:false, confidentialHeader:false, draftWatermark:false, lockEnabled:false, lockUserPassword:'', lockOwnerPassword:'', customMasthead: _emptyCustomMasthead() };
+const shared = { gmiau:'', matter:'', name:'', preparer:'', matterType:'', respondent:'', jrCourt:'', bundleTitle:'', jrMatterLine:'auto', jrMatterLineOther:'', jrPartyList:'classic', jrLitigationFriend:'', jrHeadingUppercase:false, appealBundleType:'ftt', applicationCaseType:'further_submissions', applicationCoverTitle:'', applicationPaginate:true, paginateFromCover:false, pageNumCoverStamp:'all', applicationDependants:'', applicationHasDependants:false, jrDefendant:'The Secretary of State for the Home Department', anonymity:'none', numberParties:false, confidentialHeader:false, draftWatermark:false, indexOnlyCopy:false, lockEnabled:false, lockUserPassword:'', lockOwnerPassword:'', customMasthead: _emptyCustomMasthead() };
 // Translate any anonymity input into the tri-state vocabulary.
 // Legacy boolean from earlier shells: true → 'requested', false → 'none'.
 const _ANON_VALID = new Set(['none', 'requested', 'made']);
@@ -15431,7 +15477,7 @@ try {
       } else if (k === 'numberParties'){
         if (typeof s.numberParties === 'boolean') shared.numberParties = s.numberParties;
       } else if (typeof s[k] === 'string') shared[k] = s[k];
-      else if ((k === 'applicationPaginate' || k === 'applicationHasDependants' || k === 'confidentialHeader' || k === 'draftWatermark' || k === 'lockEnabled' || k === 'jrHeadingUppercase') && typeof s[k] === 'boolean') shared[k] = s[k];
+      else if ((k === 'applicationPaginate' || k === 'applicationHasDependants' || k === 'confidentialHeader' || k === 'draftWatermark' || k === 'indexOnlyCopy' || k === 'lockEnabled' || k === 'jrHeadingUppercase') && typeof s[k] === 'boolean') shared[k] = s[k];
     }
   }
 } catch(e){}
@@ -15679,6 +15725,7 @@ window.ifyiBundleOptions = function(){
     // Per-case PDF overlays (toggled in Case Details → Document protection).
     confidentialHeader:  !!shared.confidentialHeader,
     draftWatermark:      !!shared.draftWatermark,
+    indexOnlyCopy:       !!shared.indexOnlyCopy,
     lockEnabled:         !!shared.lockEnabled,
     lockUserPassword:    shared.lockUserPassword || '',
     lockOwnerPassword:   shared.lockOwnerPassword || '',
@@ -15722,6 +15769,12 @@ if (_confEl){
 if (_draftEl){
   _draftEl.checked = !!shared.draftWatermark;
   _draftEl.addEventListener('change', () => { shared.draftWatermark = _draftEl.checked; saveShared(); });
+}
+// Extra files → index-only copy (RB 2026-11-29). Read at build time.
+const _idxOnlyEl = document.getElementById('cd-index-only');
+if (_idxOnlyEl){
+  _idxOnlyEl.checked = !!shared.indexOnlyCopy;
+  _idxOnlyEl.addEventListener('change', () => { shared.indexOnlyCopy = _idxOnlyEl.checked; saveShared(); });
 }
 // Lock for distribution: master toggle reveals/hides the password fields.
 const _lockEl     = document.getElementById('cd-lock-enabled');
