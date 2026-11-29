@@ -2194,7 +2194,7 @@ This is the primary defence against a webtool silently clobbering CLI-side secti
 | `image-a4.html`, `image-annotator.html`, `signature-capture.html`, `todo-list-generator.html` | Should read | `caseworkerName` (PDF Author metadata) |
 | `chronology-drafter.html`, `client-fee-waiver-assessment.html`, `expert-register.html`, `interpreter-travel-calculator.html`, `laa-self-grant.html`, `photo-statement.html`, `cw-form-completion.html` | Should read | `caseworkerName`, `paths.*` as relevant |
 | `asylum-interview-tagger.html`, `asylum-interview-reviewer.html` | Should read | `caseworkerName`, `paths.openCasesDir` |
-| `precedents.html`, `advice-templates.html`, `templates.html`, `howto-guide.html`, `case-tools.html`, `case-todo-generator.html`, `case-summary.html` | Should read | `caseworkerName` (only for surfacing in metadata where applicable) |
+| `precedents.html`, `advice-templates.html`, `templates.html`, `howto-guide.html`, `gmiau-tools.html`, `case-todo-generator.html`, `case-summary.html` | Should read | `caseworkerName` (only for surfacing in metadata where applicable) |
 | `converter.html`, `image-ocr.html`, `zip-extractor.html`, `zip-unlocker.html`, `metadata-cleaner.html`, `markdown-notepad.html`, `video-merger.html`, `video-review.html`, `photo-compare.html`, `document-notepad.html`, `evidence-matrix.html`, `file-renamer.html` | **Don&#x27;t participate**, generic utilities, no GMIAU coupling |: |
 
 Tools marked &quot;Should read&quot; don&#x27;t currently read the One File. Implementing this is a multi-session task; it can land tool-by-tool over time.

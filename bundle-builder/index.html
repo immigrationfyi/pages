@@ -2032,6 +2032,34 @@ async function _ifyiOcrDocument(pdfDoc, buf, onStatus, label){
   }
   return out;
 }
+// ── Undated documents (RB 2026-11-29) ────────────────────────────────
+// "Undated" is a date option in its own right, not a blank: the index prints
+// it in the date column, the manifest carries it through Debundle, and the
+// chronological sorts sink it to the end with the blanks (sortDate stays
+// null). A filename that says so is recognised: "GP letter undated",
+// "Undated GP letter", "GP letter (undated)", "GP letter (no date)",
+// "GP letter (n.d.)". The word comes out of the title, as a lifted date does.
+window.IFYI_UNDATED = 'Undated';
+window.ifyiIsUndated = function(v){
+  return /^\s*(?:undated|u|n\/?d|n\.d\.?|no date|not dated)\s*$/i.test(String(v || ''));
+};
+// Returns the stem with the undated marker removed, or null if it has none.
+window.ifyiUndatedSplit = function(stem){
+  // Bare, only "undated" itself: "no date" or "not dated" can sit inside a
+  // real title ("Letter re no date given"), so those count only in brackets.
+  const WB = '(?:un[-_ ]?dated|no[-_ ]date|not[-_ ]dated|n\\.?d\\.?)';
+  const W  = 'un[-_ ]?dated';
+  const s = String(stem || '');
+  const br = new RegExp(`[(\\[]\\s*${WB}\\s*[)\\]]`, 'i');
+  const bare = new RegExp(`(^|[\\s_\\-–—,;])${W}(?=$|[\\s_\\-–—,;.])`, 'i');
+  let out;
+  if (br.test(s)) out = s.replace(br, ' ');
+  else if (bare.test(s)) out = s.replace(bare, '$1');
+  else return null;
+  out = out.replace(/\s+/g, ' ').replace(/\s+\.$/, '').replace(/^[\s_\-–—,;.]+|[\s_\-–—,;]+$/g, '').trim();
+  return out || s.trim();
+};
+
 // ── OE naming-convention parser (opt-in, #name-oe-style) ─────────────
 // Recognises a colleague's file-naming: an optional leading filing prefix
 //: an ISO date "2026_05_01" OR a bundle ref "B01"/"C01"/"BF/01": then a
@@ -2084,6 +2112,10 @@ window.ifyiOeEnabled = function(){
     }
     // 3. Tidy: collapse whitespace, drop a dangling separator. Keep case AND
     //    underscores (form refs rely on them). Never return an empty title.
+    if(!displayDate){
+      const u = window.ifyiUndatedSplit(title);
+      if(u !== null){ title = u; displayDate = window.IFYI_UNDATED; }
+    }
     title = title.replace(/\s+/g,' ').replace(/[\-–—]\s*$/,'').trim();
     if(!title) title = String(stem).trim();
     return { cleanTitle: title, sortDate, displayDate };
@@ -2239,20 +2271,36 @@ window.ifyiEditDocDate = function(doc, span, done){
   // a bundle date is always day first (RB 2026-09-27).
   const inp = document.createElement('input');
   inp.type = 'text'; inp.className = 'doc-date-input'; inp.style.font = 'inherit';
-  inp.placeholder = 'DD/MM/YYYY'; inp.size = 11; inp.setAttribute('inputmode', 'numeric');
+  inp.placeholder = 'DD/MM/YYYY'; inp.size = 11;
+  inp.title = 'A date, day first (12/10/2024), or "u" for Undated. Leave blank for no date.';
   if(doc.sortDate instanceof Date && !isNaN(doc.sortDate)){
     const z = n => String(n).padStart(2,'0');
     inp.value = `${z(doc.sortDate.getDate())}/${z(doc.sortDate.getMonth()+1)}/${doc.sortDate.getFullYear()}`;
+  } else if(window.ifyiIsUndated(doc.displayDate)){
+    inp.value = window.IFYI_UNDATED;
   }
-  span.replaceWith(inp);
+  // "Undated" as a one-click option beside the box. mousedown is swallowed
+  // so the box keeps focus and its blur does not commit the old value first.
+  const wrap = document.createElement('span');
+  wrap.className = 'doc-date-edit';
+  const ub = document.createElement('button');
+  ub.type = 'button'; ub.className = 'doc-date-undated'; ub.textContent = 'Undated';
+  ub.title = 'Mark this document as undated: the index shows "Undated"';
+  ub.addEventListener('mousedown', e => e.preventDefault());
+  ub.addEventListener('click', e => { e.stopPropagation(); inp.value = window.IFYI_UNDATED; commit(); });
+  wrap.append(inp, ub);
+  wrap.addEventListener('click', e => e.stopPropagation());
+  span.replaceWith(wrap);
   inp.focus(); inp.select();
   let sealed = false;
   const commit = () => {
     if(sealed) return;
     const v = inp.value.trim();
-    if(v){
+    if(v && window.ifyiIsUndated(v)){
+      doc.sortDate = null; doc.displayDate = window.IFYI_UNDATED;
+    } else if(v){
       const t = window.ifyiParseGbDate(v);
-      if(!t){ inp.setCustomValidity('Use DD/MM/YYYY, e.g. 12/10/2024'); inp.reportValidity(); return; }
+      if(!t){ inp.setCustomValidity('Use DD/MM/YYYY, e.g. 12/10/2024, or "u" for Undated'); inp.reportValidity(); return; }
       doc.sortDate = t; doc.displayDate = `${t.getDate()} ${MON[t.getMonth()]} ${t.getFullYear()}`;
     } else { doc.sortDate = null; doc.displayDate = null; }
     sealed = true;
@@ -3904,6 +3952,10 @@ label{
 .cd-more>summary .cd-more-hint{font-weight:400;text-transform:none;letter-spacing:0;
   color:var(--text-muted);margin-left:.5em}
 .cd-more-body{display:flex;flex-direction:column;gap:1.29em;margin-top:.4em}
+/* Inline date editor: the box plus its one-click "Undated" option (RB 2026-11-29). */
+.doc-date-edit{display:inline-flex;align-items:center;gap:4px;flex-shrink:0}
+.doc-date-undated{font:inherit;font-size:.72em;padding:1px 6px;border:1px solid var(--border);border-radius:4px;background:transparent;color:var(--muted);cursor:pointer;white-space:nowrap}
+.doc-date-undated:hover,.doc-date-undated:focus-visible{border-color:var(--accent);color:var(--accent)}
 </style>
 <style data-ifyi-shell>
 .ifyi-topbar,.ifyi-topbar *:not(svg *){all:revert!important;box-sizing:border-box!important}
@@ -5672,6 +5724,8 @@ function extractDate(stem){
     const disp=`${dt.getDate()} ${MON_S[dt.getMonth()]} ${dt.getFullYear()}`;
     return {cleanTitle:clean,sortDate:dt,displayDate:disp};
   }
+  const _u=window.ifyiUndatedSplit?window.ifyiUndatedSplit(stem):null;
+  if(_u!==null) return {cleanTitle:toTitleCase(_u.replace(/[-_–]/g,' ').replace(/\s+/g,' ').trim()),sortDate:null,displayDate:window.IFYI_UNDATED};
   return {cleanTitle:toTitleCase(stem.replace(/[-_–]/g,' ').replace(/\s+/g,' ').trim()),sortDate:null,displayDate:null};
 }
 
@@ -7944,6 +7998,8 @@ function extractDate(stem){
     const disp=`${dt.getDate()} ${MON_S[dt.getMonth()]} ${dt.getFullYear()}`;
     return {cleanTitle:clean,sortDate:dt,displayDate:disp};
   }
+  const _u=window.ifyiUndatedSplit?window.ifyiUndatedSplit(stem):null;
+  if(_u!==null) return {cleanTitle:toTitleCase(normaliseLabelDashes(_u)),sortDate:null,displayDate:window.IFYI_UNDATED};
   return {cleanTitle:toTitleCase(normaliseLabelDashes(stem)),sortDate:null,displayDate:null};
 }
 
@@ -10093,6 +10149,8 @@ function extractDate(stem){
     const disp=`${dt.getDate()} ${MON_S[dt.getMonth()]} ${dt.getFullYear()}`;
     return {cleanTitle:clean,sortDate:dt,displayDate:disp};
   }
+  const _u=window.ifyiUndatedSplit?window.ifyiUndatedSplit(stem):null;
+  if(_u!==null) return {cleanTitle:toTitleCase(_u.replace(/[-_–]/g,' ').replace(/\s+/g,' ').trim()),sortDate:null,displayDate:window.IFYI_UNDATED};
   return {cleanTitle:toTitleCase(stem.replace(/[-_–]/g,' ').replace(/\s+/g,' ').trim()),sortDate:null,displayDate:null};
 }
 
@@ -12501,6 +12559,8 @@ function extractDate(stem){
     const disp=`${dt.getDate()} ${MON_S[dt.getMonth()]} ${dt.getFullYear()}`;
     return {cleanTitle:clean,sortDate:dt,displayDate:disp};
   }
+  const _u=window.ifyiUndatedSplit?window.ifyiUndatedSplit(stem):null;
+  if(_u!==null) return {cleanTitle:toTitleCase(_u.replace(/[-_–]/g,' ').replace(/\s+/g,' ').trim()),sortDate:null,displayDate:window.IFYI_UNDATED};
   return {cleanTitle:toTitleCase(stem.replace(/[-_–]/g,' ').replace(/\s+/g,' ').trim()),sortDate:null,displayDate:null};
 }
 

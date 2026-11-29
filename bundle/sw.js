@@ -6,7 +6,7 @@
  *
  * Bump CACHE_VERSION whenever index.html or the precache list change.
  */
-const CACHE_VERSION = "bundle-v11-www-2396f5f3";
+const CACHE_VERSION = "bundle-v11-www-0aae9404";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 

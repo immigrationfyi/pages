@@ -7435,6 +7435,34 @@ async function _evImageToDataURL(file){
   return canvas.toDataURL('image/jpeg', 0.9);
 }
 
+// ── Undated documents (RB 2026-11-29) ────────────────────────────────
+// "Undated" is a date option in its own right, not a blank: the index prints
+// it in the date column, the manifest carries it through Debundle, and the
+// chronological sorts sink it to the end with the blanks (sortDate stays
+// null). A filename that says so is recognised: "GP letter undated",
+// "Undated GP letter", "GP letter (undated)", "GP letter (no date)",
+// "GP letter (n.d.)". The word comes out of the title, as a lifted date does.
+window.IFYI_UNDATED = 'Undated';
+window.ifyiIsUndated = function(v){
+  return /^\s*(?:undated|u|n\/?d|n\.d\.?|no date|not dated)\s*$/i.test(String(v || ''));
+};
+// Returns the stem with the undated marker removed, or null if it has none.
+window.ifyiUndatedSplit = function(stem){
+  // Bare, only "undated" itself: "no date" or "not dated" can sit inside a
+  // real title ("Letter re no date given"), so those count only in brackets.
+  const WB = '(?:un[-_ ]?dated|no[-_ ]date|not[-_ ]dated|n\\.?d\\.?)';
+  const W  = 'un[-_ ]?dated';
+  const s = String(stem || '');
+  const br = new RegExp(`[(\\[]\\s*${WB}\\s*[)\\]]`, 'i');
+  const bare = new RegExp(`(^|[\\s_\\-–—,;])${W}(?=$|[\\s_\\-–—,;.])`, 'i');
+  let out;
+  if (br.test(s)) out = s.replace(br, ' ');
+  else if (bare.test(s)) out = s.replace(bare, '$1');
+  else return null;
+  out = out.replace(/\s+/g, ' ').replace(/\s+\.$/, '').replace(/^[\s_\-–—,;.]+|[\s_\-–—,;]+$/g, '').trim();
+  return out || s.trim();
+};
+
 // ── OE naming-convention parser (opt-in, #name-oe-style) ─────────────
 // Recognises a colleague's file-naming: an optional leading filing prefix
 //: an ISO date "2026_05_01" OR a bundle ref "B01"/"C01"/"BF/01": then a
@@ -7487,6 +7515,10 @@ window.ifyiOeEnabled = function(){
     }
     // 3. Tidy: collapse whitespace, drop a dangling separator. Keep case AND
     //    underscores (form refs rely on them). Never return an empty title.
+    if(!displayDate){
+      const u = window.ifyiUndatedSplit(title);
+      if(u !== null){ title = u; displayDate = window.IFYI_UNDATED; }
+    }
     title = title.replace(/\s+/g,' ').replace(/[\-–—]\s*$/,'').trim();
     if(!title) title = String(stem).trim();
     return { cleanTitle: title, sortDate, displayDate };
@@ -7546,6 +7578,9 @@ function _evExtractDate(stem){
     const clean=stem.replace(m[0],'').replace(/[-_\u2013]/g,' ').replace(/\s+/g,' ').trim();
     return {cleanTitle:clean,sortDate:dt,displayDate:_evFmtLong(dt)};
   }
+  // "GP letter undated" → title "GP letter", date "Undated" (RB 2026-11-29).
+  const _u = window.ifyiUndatedSplit ? window.ifyiUndatedSplit(stem) : null;
+  if(_u !== null) return {cleanTitle:_u.replace(/[-_\u2013]/g,' ').replace(/\s+/g,' ').trim(),sortDate:null,displayDate:window.IFYI_UNDATED};
   return {cleanTitle:stem.replace(/[-_\u2013]/g,' ').replace(/\s+/g,' ').trim(),sortDate:null,displayDate:null};
 }
 
@@ -7825,7 +7860,7 @@ function renderEditPanel(i, e){
       <div><label for="edit-title-${i}">Document title</label>
         <input type="text" id="edit-title-${i}" value="${escHtml(ex.title || '')}"></div>
       <div><label for="edit-date-${i}">Document date</label>
-        <input type="text" id="edit-date-${i}" value="${escHtml(ex.date || '')}" placeholder="e.g. 12 April 2026"></div>
+        <input type="text" id="edit-date-${i}" value="${escHtml(ex.date || '')}" placeholder="e.g. 12 April 2026, or Undated" title="The document's date, or &quot;Undated&quot; (or just u)"></div>
       <div><label for="edit-desc-${i}">Description</label>
         <textarea id="edit-desc-${i}">${escHtml(ex.description || '')}</textarea></div>
       <div><label>Replace file (optional)</label>
@@ -9270,7 +9305,7 @@ function renderList(){
           <span>${formatSize(ex.size)}</span>
         </div>
         <input type="text" placeholder="Exhibit title" value="${esc(ex.title)}" oninput="updateField(${idx},'title',this.value)">
-        <input type="text" placeholder="Date of document (e.g. 12 April 2026)" value="${esc(ex.date)}" oninput="updateField(${idx},'date',this.value)">
+        <input type="text" placeholder="Date of document (e.g. 12 April 2026, or Undated)" value="${esc(ex.date)}" oninput="updateField(${idx},'date',this.value)">
         <textarea placeholder="Brief description / why relevant" oninput="updateField(${idx},'description',this.value)">${esc(ex.description)}</textarea>
       </div>
       <div class="actions">
@@ -9865,6 +9900,9 @@ function formatEvidenceDate(input){
   }
   const str = String(input).trim();
   if (!str) return '';
+  // "Undated" is a date option of its own; "u", "n.d." or "no date" typed in
+  // the date box all print as "Undated" (RB 2026-11-29).
+  if (/^(?:undated|u|n\/?d|n\.d\.?|no date|not dated)$/i.test(str)) return 'Undated';
   const mdt = str.match(/^(.+?)[,T\s]+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)\s*$/i);
   const datePart = mdt ? mdt[1].trim() : str;
   const timePart = mdt ? mdt[2].trim() : '';
@@ -10476,6 +10514,9 @@ function formatEvidenceDate(input){
   }
   const str = String(input).trim();
   if (!str) return '';
+  // "Undated" is a date option of its own; "u", "n.d." or "no date" typed in
+  // the date box all print as "Undated" (RB 2026-11-29).
+  if (/^(?:undated|u|n\/?d|n\.d\.?|no date|not dated)$/i.test(str)) return 'Undated';
   const mdt = str.match(/^(.+?)[,T\s]+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)\s*$/i);
   const datePart = mdt ? mdt[1].trim() : str;
   const timePart = mdt ? mdt[2].trim() : '';

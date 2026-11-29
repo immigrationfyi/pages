@@ -188,7 +188,12 @@ try{var L=localStorage;
     font-size:.92rem;font-weight:600;color:var(--text)}
   .doc-name:hover{background:var(--surf2);border-color:var(--border)}
   .doc-name:focus{background:var(--surf);border-color:var(--accent);outline:none}
-  .doc-sub{font-size:.76rem;color:var(--muted);padding-left:6px}
+  .doc-sub{font-size:.76rem;color:var(--muted);padding-left:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .doc-date{width:9.5em;border:1px solid transparent;background:transparent;border-radius:6px;padding:2px 5px;font:inherit;color:var(--text)}
+  .doc-date:hover{background:var(--surf2);border-color:var(--border)}
+  .doc-date:focus{background:var(--surf);border-color:var(--accent);outline:none}
+  .doc-date-undated{font:inherit;padding:1px 7px;border:1px solid var(--border);border-radius:6px;background:transparent;color:var(--muted);cursor:pointer}
+  .doc-date-undated:hover,.doc-date-undated:focus-visible{border-color:var(--accent);color:var(--accent)}
   .doc .icon-btn{border:none;background:transparent;color:var(--faint);cursor:pointer;font-size:1rem;padding:5px;border-radius:6px}
   .doc .icon-btn:hover{background:var(--red-bg);color:var(--danger)}
   .section-foot{padding:6px 12px 12px;display:flex;gap:9px;flex-wrap:wrap}
@@ -947,7 +952,44 @@ function extractDate(stem){
     const clean=stem.replace(m[0],' ').replace(/[-_–]+/g,' ').replace(/\s+/g,' ').trim();
     return { cleanTitle: clean||stem, displayDate:`${dt.getDate()} ${MON_S[dt.getMonth()]} ${dt.getFullYear()}`, sortDate:+dt };
   }
+  const u = undatedSplit(stem);
+  if (u !== null) return { cleanTitle: u.replace(/[-_–]+/g,' ').replace(/\s+/g,' ').trim()||stem, displayDate:UNDATED, sortDate:null };
   return { cleanTitle: stem.replace(/[-_–]+/g,' ').replace(/\s+/g,' ').trim(), displayDate:"", sortDate:null };
+}
+
+/* "Undated" is a date option of its own (2026-11-29): it prints in the index
+   and bookmarks like any date, and the date sorts sink it to the end. A
+   filename that says so is recognised: "GP letter undated", "Undated GP
+   letter", "GP letter (undated)", "GP letter (no date)". Bare "no date" is
+   not, as it can sit inside a real title. Same rule as the Bundle Builder. */
+const UNDATED = "Undated";
+const isUndated = v => /^\s*(?:undated|u|n\/?d|n\.d\.?|no date|not dated)\s*$/i.test(String(v||""));
+function undatedSplit(stem){
+  const WB = '(?:un[-_ ]?dated|no[-_ ]date|not[-_ ]dated|n\\.?d\\.?)', W = 'un[-_ ]?dated';
+  const s = String(stem||"");
+  const br = new RegExp(`[(\\[]\\s*${WB}\\s*[)\\]]`, 'i');
+  const bare = new RegExp(`(^|[\\s_\\-–—,;])${W}(?=$|[\\s_\\-–—,;.])`, 'i');
+  let out;
+  if (br.test(s)) out = s.replace(br, ' ');
+  else if (bare.test(s)) out = s.replace(bare, '$1');
+  else return null;
+  out = out.replace(/\s+/g,' ').replace(/\s+\.$/,'').replace(/^[\s_\-–—,;.]+|[\s_\-–—,;]+$/g,'').trim();
+  return out || s.trim();
+}
+/* A date typed into a document's date box, read day first: "12/10/2024",
+   "12.10.24" and "12 Oct 2024" are all 12 October 2024. "u" or "undated"
+   gives Undated, blank gives no date, anything else is null (rejected). */
+function readDocDate(v){
+  const t = String(v||"").trim();
+  if (!t) return { display:"", sort:null };
+  if (isUndated(t)) return { display:UNDATED, sort:null };
+  let d, mo, y, m;
+  if ((m = /^(\d{1,2})[\/.\-\s](\d{1,2})[\/.\-\s](\d{2}|\d{4})$/.exec(t))){ d=+m[1]; mo=+m[2]; y=+m[3]; }
+  else if ((m = /^(\d{1,2})\s+([A-Za-z]{3,9})\.?,?\s+(\d{2}|\d{4})$/.exec(t))){ d=+m[1]; mo=MON_V[m[2].toLowerCase()]||MON_V[m[2].slice(0,3).toLowerCase()]; y=+m[3]; }
+  else return null;
+  if (y < 100) y = yy4(y);
+  const dt = mo ? _chkD(y, mo, d) : null;
+  return dt ? { display:`${dt.getDate()} ${MON_S[dt.getMonth()]} ${dt.getFullYear()}`, sort:+dt } : null;
 }
 
 const MASTHEAD_FIELDS = ["tribunal","appealtype","appellant","reference","respondent","title","cm_court1","cm_court2","cm_between","cm_indextitle","cm_applabel","cm_resplabel"];
@@ -1075,6 +1117,7 @@ function render(){
 const MONTH_IDX = {jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
 function autoChrono(){ const c = $("#optAutoSort"); return !!(c && c.checked); }
 function docSortValue(doc){
+  if (doc && isUndated(doc.date)) return null;
   if (doc && Number.isFinite(doc.sortDate)) return doc.sortDate;
   if (doc && doc.filename){ const d = extractDate(doc.filename.replace(/\.[^.]+$/,"")); if (Number.isFinite(d.sortDate)) return d.sortDate; }
   if (doc && doc.date){ const m = /(\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4})/.exec(doc.date); if (m){ const mo=MONTH_IDX[m[2].slice(0,3).toLowerCase()]; if (mo!=null){ const t=+new Date(+m[3],mo,+m[1]); if(!isNaN(t)) return t; } } }
@@ -1186,13 +1229,31 @@ function renderDoc(doc, sec){
   const name = el("input", { class:"doc-name", value:doc.name, "aria-label":"Document name (rename here)" });
   name.addEventListener("input", () => doc.name = name.value);
 
+  // The document's date: typed day first, or Undated. Blank leaves it off the index.
+  const date = el("input", { class:"doc-date", value:doc.date||"", placeholder:"DD/MM/YYYY",
+    "aria-label":"Document date: DD/MM/YYYY, or Undated", title:'The document\'s date, day first (12/10/2024), or "u" for Undated. Leave blank for no date.' });
+  const setDate = v => {
+    const r = readDocDate(v);
+    if (!r){ date.setCustomValidity('Use DD/MM/YYYY, e.g. 12/10/2024, or "u" for Undated'); date.reportValidity(); return; }
+    date.setCustomValidity("");
+    if (r.display === (doc.date||"")) { date.value = r.display; return; }
+    doc.date = r.display; doc.sortDate = r.sort; render();
+  };
+  date.addEventListener("input", () => date.setCustomValidity(""));
+  date.addEventListener("change", () => setDate(date.value));
+  date.addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); setDate(date.value); } });
+  // Leaving the box on an unreadable date puts back the one the document has.
+  date.addEventListener("blur", () => { if (!date.checkValidity()){ date.setCustomValidity(""); date.value = doc.date||""; } });
+  const undatedBtn = isUndated(doc.date) ? null : el("button", { type:"button", class:"doc-date-undated",
+    title:'Mark this document as undated: the index shows "Undated"', onclick:()=>setDate(UNDATED) }, "Undated");
+
   const row = el("div", { class:"doc", "data-did":doc.id, draggable:"true",
       ondragstart:e=>startDocDrag(e, doc.id, sec.id), ondragend:clearDrag },
     el("span", { class:"drag-handle", title:"Drag to move", "aria-hidden":"true" }, "⠿"),
     el("span", { class:"ico "+(isPdf?"pdf":"img") }, isPdf?"PDF":"IMG"),
     el("div", { class:"doc-meta" },
       name,
-      el("div", { class:"doc-sub" }, `${doc.date ? doc.date+" · " : ""}${doc.filename} · ${isPdf ? (doc.pages+" page"+(doc.pages===1?"":"s")) : "image"} · ${(doc.bytes/1024).toFixed(0)} KB`)
+      el("div", { class:"doc-sub" }, date, undatedBtn || "", `${doc.filename} · ${isPdf ? (doc.pages+" page"+(doc.pages===1?"":"s")) : "image"} · ${(doc.bytes/1024).toFixed(0)} KB`)
     ),
     el("button", { class:"icon-btn", title:"Remove document",
       onclick:()=>{ sec.documents = sec.documents.filter(d=>d!==doc); render(); } }, "🗑")
