@@ -2076,7 +2076,7 @@ window.ifyiOeEnabled = function(){
 (function(){
   const MON  = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const MONV = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
-  const MONP = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
+  const MONP = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
   const yy4  = n => n < 50 ? 2000+n : 1900+n;
   const D1   = `(\\d{1,2})\\s+(${MONP})\\s+(\\d{2,4})`;   // one "DD Mon YY(YY)"
   function mkDate(d, monTxt, y){
@@ -5013,15 +5013,15 @@ code,pre,kbd,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospa
  <option value="list">List (headings + rows)</option>
  <option value="table">Tables (one ruled table per section)</option>
  </select>
- <span class="cd-hint">Tables give each section a No / Document / Date / Pages table with a header row and a blank line between sections; how much of that table is ruled is set below. The numbering scheme above still drives the No column and the section headings.</span>
+ <span class="cd-hint">Tables give each section a No / Document / Pages table (plus Date, if dates go in their own column) with a header row and a blank line between sections; how much of that table is ruled is set below. The numbering scheme above still drives the No column and the section headings.</span>
  </label>
  <label class="cd-field cd-field-wide">
- <span>Document dates in the list layout</span>
+ <span>Document dates in the index</span>
  <select id="cfg-index-datecol">
  <option value="title">After the title (Statement of A - 1 Feb 26)</option>
  <option value="column">In their own column</option>
  </select>
- <span class="cd-hint">List layout only; tables always use a Date column.</span>
+ <span class="cd-hint">Applies to both layouts: a table gets a Date column only when dates are in their own column.</span>
  </label>
  <label class="cd-field cd-field-wide">
  <span>Rules in the table layout</span>
@@ -5681,8 +5681,8 @@ function toTitleCase(str){
 
 // ── Date extraction ────────────────────────────────────────────────────
 
-const MON  = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
-const MON_V= {jan:1,january:1,feb:2,february:2,mar:3,march:3,apr:4,april:4,may:5,jun:6,june:6,jul:7,july:7,aug:8,august:8,sep:9,september:9,oct:10,october:10,nov:11,november:11,dec:12,december:12};
+const MON  = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
+const MON_V= {jan:1,january:1,feb:2,february:2,mar:3,march:3,apr:4,april:4,may:5,jun:6,june:6,jul:7,july:7,aug:8,august:8,sep:9,sept:9,september:9,oct:10,october:10,nov:11,november:11,dec:12,december:12};
 const MON_S= ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
 const yy4 = n => n < 50 ? 2000+n : 1900+n;
@@ -5701,7 +5701,12 @@ function dropDanglingDated(text){
 }
 
 function extractDate(stem){
-  const S='[-./\\s]';   // separators incl. whitespace, so "2024 09 23" parses
+  const S='[-./_\\s]';  // separators incl. whitespace and _, so "2024 09 23" and "12_03_2024" parse
+  // Between day, month and year in a written date: "12 March 2024", "12-Mar-2024",
+  // "12th March, 2024", "Sept. 12, 2024". Ordinals are taken whole, so "12th
+  // March 2024" is the 12th and not 1 March with "12th" left in the title,
+  // which put the date in the title AND the date column (RB 2026-11-29).
+  const W='[\\s\\-_.,]+', ORD='(?:st|nd|rd|th)?';
   const pats=[
     {r:new RegExp(`(\\d{4})(${S})(\\d{1,2})\\2(\\d{1,2})`),  fn:m=>chkD(+m[1],+m[3],+m[4])},
     {r:new RegExp(`(\\d{1,2})(${S})(\\d{1,2})\\2(\\d{4})`),  fn:m=>chkD(+m[4],+m[3],+m[1])},
@@ -5712,15 +5717,15 @@ function extractDate(stem){
     {r:/\b(\d{2})(\d{2})(\d{4})\b/,fn:m=>{const y=+m[3];return(y>1900&&y<2100)?chkD(y,+m[2],+m[1]):null;}},
     {r:/\b(\d{2})(\d{2})(\d{2})\b/,fn:m=>chkD(yy4(+m[1]),+m[2],+m[3])},
     {r:/\b(\d{2})(\d{2})(\d{2})\b/,fn:m=>chkD(yy4(+m[3]),+m[2],+m[1])},
-    {r:new RegExp(`(\\d{1,2})\\s+(${MON})\\s+(\\d{4})`,'i'),  fn:m=>chkD(+m[3],MON_V[m[2].toLowerCase()],+m[1])},
-    {r:new RegExp(`(${MON})\\s+(\\d{1,2})[,\\s]+(\\d{4})`,'i'),fn:m=>chkD(+m[3],MON_V[m[1].toLowerCase()],+m[2])},
-    {r:new RegExp(`(\\d{1,2})\\s+(${MON})\\s+(\\d{2})`,'i'),  fn:m=>chkD(yy4(+m[3]),MON_V[m[2].toLowerCase()],+m[1])},
-    {r:new RegExp(`(${MON})\\s+(\\d{4})`,'i'),                fn:m=>chkM(+m[2],MON_V[m[1].toLowerCase()])},
+    {r:new RegExp(`\\b(\\d{1,2})${ORD}${W}(${MON})${W}(\\d{4})\\b`,'i'),       fn:m=>chkD(+m[3],MON_V[m[2].toLowerCase()],+m[1])},
+    {r:new RegExp(`\\b(${MON})${W}(\\d{1,2})${ORD}${W}(\\d{4})\\b`,'i'),       fn:m=>chkD(+m[3],MON_V[m[1].toLowerCase()],+m[2])},
+    {r:new RegExp(`\\b(\\d{1,2})${ORD}${W}(${MON})${W}(\\d{2})\\b`,'i'),       fn:m=>chkD(yy4(+m[3]),MON_V[m[2].toLowerCase()],+m[1])},
+    {r:new RegExp(`\\b(${MON})${W}(\\d{4})\\b`,'i'),                         fn:m=>chkM(+m[2],MON_V[m[1].toLowerCase()])},
   ];
   for(const {r,fn} of pats){
     const m=r.exec(stem); if(!m) continue;
     const dt=fn(m); if(!dt||isNaN(dt)) continue;
-    const clean=toTitleCase(dropDanglingDated(stem.replace(m[0],'').replace(/[-_–]/g,' ').replace(/\s+/g,' ').trim()));
+    const clean=toTitleCase(dropDanglingDated(stem.replace(m[0],'').replace(/\(\s*\)|\[\s*\]/g,' ').replace(/[-_–]/g,' ').replace(/\s+/g,' ').trim()));
     const disp=`${dt.getDate()} ${MON_S[dt.getMonth()]} ${dt.getFullYear()}`;
     return {cleanTitle:clean,sortDate:dt,displayDate:disp};
   }
@@ -6427,11 +6432,13 @@ async function buildCoverPages(pdfDoc,appealNo,appellant,indexSections){
   const NC=22;
   // Index layout (Config tab, Bundle numbering): 'list' is the classic
   // heading + hanging-rows layout; 'table' draws one ruled table per section
-  // with a header row and a blank line between sections. Tables always carry
-  // a Date column; the list layout opts into one via indexDateColumn.
+  // with a header row and a blank line between sections. Either layout puts
+  // dates in their own column or after the title, as indexDateColumn says;
+  // never both. Tables used to force a Date column whatever that said
+  // (RB 2026-11-29: "After the title" with tables still gave a column).
   const _icfg=(typeof window!=='undefined'&&window.ifyiConfig)||{};
   const idxTable=_icfg.indexStyle==='table';
-  const dateCol=idxTable||_icfg.indexDateColumn===true;
+  const dateCol=_icfg.indexDateColumn===true;
   const CP=5;
   // A date column always shows DD/MM/YYYY; the long form stays for dates
   // folded into the title.
@@ -7940,8 +7947,8 @@ function toTitleCase(str){
 
 // ── Date extraction ────────────────────────────────────────────────────
 
-const MON  = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
-const MON_V= {jan:1,january:1,feb:2,february:2,mar:3,march:3,apr:4,april:4,may:5,jun:6,june:6,jul:7,july:7,aug:8,august:8,sep:9,september:9,oct:10,october:10,nov:11,november:11,dec:12,december:12};
+const MON  = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
+const MON_V= {jan:1,january:1,feb:2,february:2,mar:3,march:3,apr:4,april:4,may:5,jun:6,june:6,jul:7,july:7,aug:8,august:8,sep:9,sept:9,september:9,oct:10,october:10,nov:11,november:11,dec:12,december:12};
 const MON_S= ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
 const yy4 = n => n < 50 ? 2000+n : 1900+n;
@@ -7975,7 +7982,12 @@ function dropDanglingDated(text){
 }
 
 function extractDate(stem){
-  const S='[-./\\s]';   // separators incl. whitespace, so "2024 09 23" parses
+  const S='[-./_\\s]';  // separators incl. whitespace and _, so "2024 09 23" and "12_03_2024" parse
+  // Between day, month and year in a written date: "12 March 2024", "12-Mar-2024",
+  // "12th March, 2024", "Sept. 12, 2024". Ordinals are taken whole, so "12th
+  // March 2024" is the 12th and not 1 March with "12th" left in the title,
+  // which put the date in the title AND the date column (RB 2026-11-29).
+  const W='[\\s\\-_.,]+', ORD='(?:st|nd|rd|th)?';
   const pats=[
     {r:new RegExp(`(\\d{4})(${S})(\\d{1,2})\\2(\\d{1,2})`),  fn:m=>chkD(+m[1],+m[3],+m[4])},
     {r:new RegExp(`(\\d{1,2})(${S})(\\d{1,2})\\2(\\d{4})`),  fn:m=>chkD(+m[4],+m[3],+m[1])},
@@ -7986,15 +7998,15 @@ function extractDate(stem){
     {r:/\b(\d{2})(\d{2})(\d{4})\b/,fn:m=>{const y=+m[3];return(y>1900&&y<2100)?chkD(y,+m[2],+m[1]):null;}},
     {r:/\b(\d{2})(\d{2})(\d{2})\b/,fn:m=>chkD(yy4(+m[1]),+m[2],+m[3])},
     {r:/\b(\d{2})(\d{2})(\d{2})\b/,fn:m=>chkD(yy4(+m[3]),+m[2],+m[1])},
-    {r:new RegExp(`(\\d{1,2})\\s+(${MON})\\s+(\\d{4})`,'i'),  fn:m=>chkD(+m[3],MON_V[m[2].toLowerCase()],+m[1])},
-    {r:new RegExp(`(${MON})\\s+(\\d{1,2})[,\\s]+(\\d{4})`,'i'),fn:m=>chkD(+m[3],MON_V[m[1].toLowerCase()],+m[2])},
-    {r:new RegExp(`(\\d{1,2})\\s+(${MON})\\s+(\\d{2})`,'i'),  fn:m=>chkD(yy4(+m[3]),MON_V[m[2].toLowerCase()],+m[1])},
-    {r:new RegExp(`(${MON})\\s+(\\d{4})`,'i'),                fn:m=>chkM(+m[2],MON_V[m[1].toLowerCase()])},
+    {r:new RegExp(`\\b(\\d{1,2})${ORD}${W}(${MON})${W}(\\d{4})\\b`,'i'),       fn:m=>chkD(+m[3],MON_V[m[2].toLowerCase()],+m[1])},
+    {r:new RegExp(`\\b(${MON})${W}(\\d{1,2})${ORD}${W}(\\d{4})\\b`,'i'),       fn:m=>chkD(+m[3],MON_V[m[1].toLowerCase()],+m[2])},
+    {r:new RegExp(`\\b(\\d{1,2})${ORD}${W}(${MON})${W}(\\d{2})\\b`,'i'),       fn:m=>chkD(yy4(+m[3]),MON_V[m[2].toLowerCase()],+m[1])},
+    {r:new RegExp(`\\b(${MON})${W}(\\d{4})\\b`,'i'),                         fn:m=>chkM(+m[2],MON_V[m[1].toLowerCase()])},
   ];
   for(const {r,fn} of pats){
     const m=r.exec(stem); if(!m) continue;
     const dt=fn(m); if(!dt||isNaN(dt)) continue;
-    const clean=toTitleCase(dropDanglingDated(normaliseLabelDashes(stem.replace(m[0],''))));
+    const clean=toTitleCase(dropDanglingDated(normaliseLabelDashes(stem.replace(m[0],'').replace(/\(\s*\)|\[\s*\]/g,' '))));
     const disp=`${dt.getDate()} ${MON_S[dt.getMonth()]} ${dt.getFullYear()}`;
     return {cleanTitle:clean,sortDate:dt,displayDate:disp};
   }
@@ -8836,11 +8848,13 @@ async function buildCoverPages(pdfDoc,appealNo,appellant,indexSections){
   const NC=22;
   // Index layout (Config tab, Bundle numbering): 'list' is the classic
   // heading + hanging-rows layout; 'table' draws one ruled table per section
-  // with a header row and a blank line between sections. Tables always carry
-  // a Date column; the list layout opts into one via indexDateColumn.
+  // with a header row and a blank line between sections. Either layout puts
+  // dates in their own column or after the title, as indexDateColumn says;
+  // never both. Tables used to force a Date column whatever that said
+  // (RB 2026-11-29: "After the title" with tables still gave a column).
   const _icfg=(typeof window!=='undefined'&&window.ifyiConfig)||{};
   const idxTable=_icfg.indexStyle==='table';
-  const dateCol=idxTable||_icfg.indexDateColumn===true;
+  const dateCol=_icfg.indexDateColumn===true;
   const CP=5;
   // A date column always shows DD/MM/YYYY; the long form stays for dates
   // folded into the title.
@@ -10106,8 +10120,8 @@ function toTitleCase(str){
 
 // ── Date extraction ────────────────────────────────────────────────────
 
-const MON  = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
-const MON_V= {jan:1,january:1,feb:2,february:2,mar:3,march:3,apr:4,april:4,may:5,jun:6,june:6,jul:7,july:7,aug:8,august:8,sep:9,september:9,oct:10,october:10,nov:11,november:11,dec:12,december:12};
+const MON  = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
+const MON_V= {jan:1,january:1,feb:2,february:2,mar:3,march:3,apr:4,april:4,may:5,jun:6,june:6,jul:7,july:7,aug:8,august:8,sep:9,sept:9,september:9,oct:10,october:10,nov:11,november:11,dec:12,december:12};
 const MON_S= ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
 const yy4 = n => n < 50 ? 2000+n : 1900+n;
@@ -10126,7 +10140,12 @@ function dropDanglingDated(text){
 }
 
 function extractDate(stem){
-  const S='[-./\\s]';   // separators incl. whitespace, so "2024 09 23" parses
+  const S='[-./_\\s]';  // separators incl. whitespace and _, so "2024 09 23" and "12_03_2024" parse
+  // Between day, month and year in a written date: "12 March 2024", "12-Mar-2024",
+  // "12th March, 2024", "Sept. 12, 2024". Ordinals are taken whole, so "12th
+  // March 2024" is the 12th and not 1 March with "12th" left in the title,
+  // which put the date in the title AND the date column (RB 2026-11-29).
+  const W='[\\s\\-_.,]+', ORD='(?:st|nd|rd|th)?';
   const pats=[
     {r:new RegExp(`(\\d{4})(${S})(\\d{1,2})\\2(\\d{1,2})`),  fn:m=>chkD(+m[1],+m[3],+m[4])},
     {r:new RegExp(`(\\d{1,2})(${S})(\\d{1,2})\\2(\\d{4})`),  fn:m=>chkD(+m[4],+m[3],+m[1])},
@@ -10137,15 +10156,15 @@ function extractDate(stem){
     {r:/\b(\d{2})(\d{2})(\d{4})\b/,fn:m=>{const y=+m[3];return(y>1900&&y<2100)?chkD(y,+m[2],+m[1]):null;}},
     {r:/\b(\d{2})(\d{2})(\d{2})\b/,fn:m=>chkD(yy4(+m[1]),+m[2],+m[3])},
     {r:/\b(\d{2})(\d{2})(\d{2})\b/,fn:m=>chkD(yy4(+m[3]),+m[2],+m[1])},
-    {r:new RegExp(`(\\d{1,2})\\s+(${MON})\\s+(\\d{4})`,'i'),  fn:m=>chkD(+m[3],MON_V[m[2].toLowerCase()],+m[1])},
-    {r:new RegExp(`(${MON})\\s+(\\d{1,2})[,\\s]+(\\d{4})`,'i'),fn:m=>chkD(+m[3],MON_V[m[1].toLowerCase()],+m[2])},
-    {r:new RegExp(`(\\d{1,2})\\s+(${MON})\\s+(\\d{2})`,'i'),  fn:m=>chkD(yy4(+m[3]),MON_V[m[2].toLowerCase()],+m[1])},
-    {r:new RegExp(`(${MON})\\s+(\\d{4})`,'i'),                fn:m=>chkM(+m[2],MON_V[m[1].toLowerCase()])},
+    {r:new RegExp(`\\b(\\d{1,2})${ORD}${W}(${MON})${W}(\\d{4})\\b`,'i'),       fn:m=>chkD(+m[3],MON_V[m[2].toLowerCase()],+m[1])},
+    {r:new RegExp(`\\b(${MON})${W}(\\d{1,2})${ORD}${W}(\\d{4})\\b`,'i'),       fn:m=>chkD(+m[3],MON_V[m[1].toLowerCase()],+m[2])},
+    {r:new RegExp(`\\b(\\d{1,2})${ORD}${W}(${MON})${W}(\\d{2})\\b`,'i'),       fn:m=>chkD(yy4(+m[3]),MON_V[m[2].toLowerCase()],+m[1])},
+    {r:new RegExp(`\\b(${MON})${W}(\\d{4})\\b`,'i'),                         fn:m=>chkM(+m[2],MON_V[m[1].toLowerCase()])},
   ];
   for(const {r,fn} of pats){
     const m=r.exec(stem); if(!m) continue;
     const dt=fn(m); if(!dt||isNaN(dt)) continue;
-    const clean=toTitleCase(dropDanglingDated(stem.replace(m[0],'').replace(/[-_–]/g,' ').replace(/\s+/g,' ').trim()));
+    const clean=toTitleCase(dropDanglingDated(stem.replace(m[0],'').replace(/\(\s*\)|\[\s*\]/g,' ').replace(/[-_–]/g,' ').replace(/\s+/g,' ').trim()));
     const disp=`${dt.getDate()} ${MON_S[dt.getMonth()]} ${dt.getFullYear()}`;
     return {cleanTitle:clean,sortDate:dt,displayDate:disp};
   }
@@ -11125,11 +11144,13 @@ async function buildCoverPages(pdfDoc,appealNo,appellant,defendant,indexSections
   const NC=22;
   // Index layout (Config tab, Bundle numbering): 'list' is the classic
   // heading + hanging-rows layout; 'table' draws one ruled table per section
-  // with a header row and a blank line between sections. Tables always carry
-  // a Date column; the list layout opts into one via indexDateColumn.
+  // with a header row and a blank line between sections. Either layout puts
+  // dates in their own column or after the title, as indexDateColumn says;
+  // never both. Tables used to force a Date column whatever that said
+  // (RB 2026-11-29: "After the title" with tables still gave a column).
   const _icfg=(typeof window!=='undefined'&&window.ifyiConfig)||{};
   const idxTable=_icfg.indexStyle==='table';
-  const dateCol=idxTable||_icfg.indexDateColumn===true;
+  const dateCol=_icfg.indexDateColumn===true;
   const CP=5;
   // A date column always shows DD/MM/YYYY; the long form stays for dates
   // folded into the title.
@@ -12516,8 +12537,8 @@ function toTitleCase(str){
 
 // ── Date extraction ────────────────────────────────────────────────────
 
-const MON  = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
-const MON_V= {jan:1,january:1,feb:2,february:2,mar:3,march:3,apr:4,april:4,may:5,jun:6,june:6,jul:7,july:7,aug:8,august:8,sep:9,september:9,oct:10,october:10,nov:11,november:11,dec:12,december:12};
+const MON  = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
+const MON_V= {jan:1,january:1,feb:2,february:2,mar:3,march:3,apr:4,april:4,may:5,jun:6,june:6,jul:7,july:7,aug:8,august:8,sep:9,sept:9,september:9,oct:10,october:10,nov:11,november:11,dec:12,december:12};
 const MON_S= ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
 const yy4 = n => n < 50 ? 2000+n : 1900+n;
@@ -12536,7 +12557,12 @@ function dropDanglingDated(text){
 }
 
 function extractDate(stem){
-  const S='[-./\\s]';   // separators incl. whitespace, so "2024 09 23" parses
+  const S='[-./_\\s]';  // separators incl. whitespace and _, so "2024 09 23" and "12_03_2024" parse
+  // Between day, month and year in a written date: "12 March 2024", "12-Mar-2024",
+  // "12th March, 2024", "Sept. 12, 2024". Ordinals are taken whole, so "12th
+  // March 2024" is the 12th and not 1 March with "12th" left in the title,
+  // which put the date in the title AND the date column (RB 2026-11-29).
+  const W='[\\s\\-_.,]+', ORD='(?:st|nd|rd|th)?';
   const pats=[
     {r:new RegExp(`(\\d{4})(${S})(\\d{1,2})\\2(\\d{1,2})`),  fn:m=>chkD(+m[1],+m[3],+m[4])},
     {r:new RegExp(`(\\d{1,2})(${S})(\\d{1,2})\\2(\\d{4})`),  fn:m=>chkD(+m[4],+m[3],+m[1])},
@@ -12547,15 +12573,15 @@ function extractDate(stem){
     {r:/\b(\d{2})(\d{2})(\d{4})\b/,fn:m=>{const y=+m[3];return(y>1900&&y<2100)?chkD(y,+m[2],+m[1]):null;}},
     {r:/\b(\d{2})(\d{2})(\d{2})\b/,fn:m=>chkD(yy4(+m[1]),+m[2],+m[3])},
     {r:/\b(\d{2})(\d{2})(\d{2})\b/,fn:m=>chkD(yy4(+m[3]),+m[2],+m[1])},
-    {r:new RegExp(`(\\d{1,2})\\s+(${MON})\\s+(\\d{4})`,'i'),  fn:m=>chkD(+m[3],MON_V[m[2].toLowerCase()],+m[1])},
-    {r:new RegExp(`(${MON})\\s+(\\d{1,2})[,\\s]+(\\d{4})`,'i'),fn:m=>chkD(+m[3],MON_V[m[1].toLowerCase()],+m[2])},
-    {r:new RegExp(`(\\d{1,2})\\s+(${MON})\\s+(\\d{2})`,'i'),  fn:m=>chkD(yy4(+m[3]),MON_V[m[2].toLowerCase()],+m[1])},
-    {r:new RegExp(`(${MON})\\s+(\\d{4})`,'i'),                fn:m=>chkM(+m[2],MON_V[m[1].toLowerCase()])},
+    {r:new RegExp(`\\b(\\d{1,2})${ORD}${W}(${MON})${W}(\\d{4})\\b`,'i'),       fn:m=>chkD(+m[3],MON_V[m[2].toLowerCase()],+m[1])},
+    {r:new RegExp(`\\b(${MON})${W}(\\d{1,2})${ORD}${W}(\\d{4})\\b`,'i'),       fn:m=>chkD(+m[3],MON_V[m[1].toLowerCase()],+m[2])},
+    {r:new RegExp(`\\b(\\d{1,2})${ORD}${W}(${MON})${W}(\\d{2})\\b`,'i'),       fn:m=>chkD(yy4(+m[3]),MON_V[m[2].toLowerCase()],+m[1])},
+    {r:new RegExp(`\\b(${MON})${W}(\\d{4})\\b`,'i'),                         fn:m=>chkM(+m[2],MON_V[m[1].toLowerCase()])},
   ];
   for(const {r,fn} of pats){
     const m=r.exec(stem); if(!m) continue;
     const dt=fn(m); if(!dt||isNaN(dt)) continue;
-    const clean=toTitleCase(dropDanglingDated(stem.replace(m[0],'').replace(/[-_–]/g,' ').replace(/\s+/g,' ').trim()));
+    const clean=toTitleCase(dropDanglingDated(stem.replace(m[0],'').replace(/\(\s*\)|\[\s*\]/g,' ').replace(/[-_–]/g,' ').replace(/\s+/g,' ').trim()));
     const disp=`${dt.getDate()} ${MON_S[dt.getMonth()]} ${dt.getFullYear()}`;
     return {cleanTitle:clean,sortDate:dt,displayDate:disp};
   }
@@ -13163,11 +13189,13 @@ async function buildCoverPages(pdfDoc,appealNo,appellant,indexSections){
   const NC=22;
   // Index layout (Config tab, Bundle numbering): 'list' is the classic
   // heading + hanging-rows layout; 'table' draws one ruled table per section
-  // with a header row and a blank line between sections. Tables always carry
-  // a Date column; the list layout opts into one via indexDateColumn.
+  // with a header row and a blank line between sections. Either layout puts
+  // dates in their own column or after the title, as indexDateColumn says;
+  // never both. Tables used to force a Date column whatever that said
+  // (RB 2026-11-29: "After the title" with tables still gave a column).
   const _icfg=(typeof window!=='undefined'&&window.ifyiConfig)||{};
   const idxTable=_icfg.indexStyle==='table';
-  const dateCol=idxTable||_icfg.indexDateColumn===true;
+  const dateCol=_icfg.indexDateColumn===true;
   const CP=5;
   // A date column always shows DD/MM/YYYY; the long form stays for dates
   // folded into the title.
@@ -14052,8 +14080,8 @@ const IFYI_CONFIG_DEFAULTS = {
   preparedByFooter: true,
   bundleNumbering: 'continuous',
   // Index presentation: 'list' (headings + rows) or 'table' (one ruled table
-  // per section). indexDateColumn gives the LIST layout a separate date
-  // column; tables always have one.
+  // per section). indexDateColumn puts dates in their own column, in either
+  // layout; false puts them after the title.
   indexStyle: 'list',
   indexDateColumn: false,
   // Rules drawn in the TABLE layout: 'grid' (every cell boxed, the original
@@ -14249,7 +14277,7 @@ window.gmiauOrderSectionsByRank = function(sections, rank){
 window.gmiauFormatIndexDate = function(s){
   if(!s) return s;
   const MV={jan:1,january:1,feb:2,february:2,mar:3,march:3,apr:4,april:4,may:5,
-    jun:6,june:6,jul:7,july:7,aug:8,august:8,sep:9,september:9,oct:10,october:10,
+    jun:6,june:6,jul:7,july:7,aug:8,august:8,sep:9,sept:9,september:9,oct:10,october:10,
     nov:11,november:11,dec:12,december:12};
   const z=n=>String(n).padStart(2,'0');
   const one=str=>{

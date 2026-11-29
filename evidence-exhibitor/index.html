@@ -7479,7 +7479,7 @@ window.ifyiOeEnabled = function(){
 (function(){
   const MON  = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const MONV = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
-  const MONP = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
+  const MONP = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
   const yy4  = n => n < 50 ? 2000+n : 1900+n;
   const D1   = `(\\d{1,2})\\s+(${MONP})\\s+(\\d{2,4})`;   // one "DD Mon YY(YY)"
   function mkDate(d, monTxt, y){
@@ -7549,15 +7549,20 @@ function _evParseGmiauFilename(filename){
 }
 
 // Bundle Builder's extractDate patterns, minus its toTitleCase step.
-const _EV_MON  = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
-const _EV_MON_V = {jan:1,january:1,feb:2,february:2,mar:3,march:3,apr:4,april:4,may:5,jun:6,june:6,jul:7,july:7,aug:8,august:8,sep:9,september:9,oct:10,october:10,nov:11,november:11,dec:12,december:12};
+const _EV_MON  = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
+const _EV_MON_V = {jan:1,january:1,feb:2,february:2,mar:3,march:3,apr:4,april:4,may:5,jun:6,june:6,jul:7,july:7,aug:8,august:8,sep:9,sept:9,september:9,oct:10,october:10,nov:11,november:11,dec:12,december:12};
 const _EV_MON_S = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 function _evYy4(n){ return n < 50 ? 2000 + n : 1900 + n; }
 function _evChkD(y,mo,d){ if(mo<1||mo>12||d<1||d>31)return null; const dt=new Date(y,mo-1,d); return dt.getMonth()===mo-1?dt:null; }
 function _evChkM(y,mo){ return (mo>=1&&mo<=12)?new Date(y,mo-1,1):null; }
 function _evFmtLong(dt){ return `${dt.getDate()} ${_EV_MON_S[dt.getMonth()]} ${dt.getFullYear()}`; }
 function _evExtractDate(stem){
-  const S='[-./\\s]';   // separators incl. whitespace, so "2024 09 23" parses
+  const S='[-./_\\s]';  // separators incl. whitespace and _, so "2024 09 23" and "12_03_2024" parse
+  // Between day, month and year in a written date: "12 March 2024", "12-Mar-2024",
+  // "12th March, 2024", "Sept. 12, 2024". Ordinals are taken whole, so "12th
+  // March 2024" is the 12th, not 1 March with "12th" left in the title
+  // (RB 2026-11-29, same rule as the Bundle Builder).
+  const W='[\\s\\-_.,]+', ORD='(?:st|nd|rd|th)?';
   const pats=[
     {r:new RegExp(`(\\d{4})(${S})(\\d{1,2})\\2(\\d{1,2})`),  fn:m=>_evChkD(+m[1],+m[3],+m[4])},
     {r:new RegExp(`(\\d{1,2})(${S})(\\d{1,2})\\2(\\d{4})`),  fn:m=>_evChkD(+m[4],+m[3],+m[1])},
@@ -7567,15 +7572,15 @@ function _evExtractDate(stem){
     {r:/\b(\d{2})(\d{2})(\d{4})\b/,fn:m=>{const y=+m[3];return(y>1900&&y<2100)?_evChkD(y,+m[2],+m[1]):null;}},
     {r:/\b(\d{2})(\d{2})(\d{2})\b/,fn:m=>_evChkD(_evYy4(+m[1]),+m[2],+m[3])},
     {r:/\b(\d{2})(\d{2})(\d{2})\b/,fn:m=>_evChkD(_evYy4(+m[3]),+m[2],+m[1])},
-    {r:new RegExp(`(\\d{1,2})\\s+(${_EV_MON})\\s+(\\d{4})`,'i'),  fn:m=>_evChkD(+m[3],_EV_MON_V[m[2].toLowerCase()],+m[1])},
-    {r:new RegExp(`(${_EV_MON})\\s+(\\d{1,2})[,\\s]+(\\d{4})`,'i'),fn:m=>_evChkD(+m[3],_EV_MON_V[m[1].toLowerCase()],+m[2])},
-    {r:new RegExp(`(\\d{1,2})\\s+(${_EV_MON})\\s+(\\d{2})`,'i'),  fn:m=>_evChkD(_evYy4(+m[3]),_EV_MON_V[m[2].toLowerCase()],+m[1])},
-    {r:new RegExp(`(${_EV_MON})\\s+(\\d{4})`,'i'),                fn:m=>_evChkM(+m[2],_EV_MON_V[m[1].toLowerCase()])},
+    {r:new RegExp(`\\b(\\d{1,2})${ORD}${W}(${_EV_MON})${W}(\\d{4})\\b`,'i'), fn:m=>_evChkD(+m[3],_EV_MON_V[m[2].toLowerCase()],+m[1])},
+    {r:new RegExp(`\\b(${_EV_MON})${W}(\\d{1,2})${ORD}${W}(\\d{4})\\b`,'i'), fn:m=>_evChkD(+m[3],_EV_MON_V[m[1].toLowerCase()],+m[2])},
+    {r:new RegExp(`\\b(\\d{1,2})${ORD}${W}(${_EV_MON})${W}(\\d{2})\\b`,'i'), fn:m=>_evChkD(_evYy4(+m[3]),_EV_MON_V[m[2].toLowerCase()],+m[1])},
+    {r:new RegExp(`\\b(${_EV_MON})${W}(\\d{4})\\b`,'i'),                   fn:m=>_evChkM(+m[2],_EV_MON_V[m[1].toLowerCase()])},
   ];
   for(const {r,fn} of pats){
     const m=r.exec(stem); if(!m) continue;
     const dt=fn(m); if(!dt||isNaN(dt)) continue;
-    const clean=stem.replace(m[0],'').replace(/[-_\u2013]/g,' ').replace(/\s+/g,' ').trim();
+    const clean=stem.replace(m[0],'').replace(/\(\s*\)|\[\s*\]/g,' ').replace(/[-_\u2013]/g,' ').replace(/\s+/g,' ').trim();
     return {cleanTitle:clean,sortDate:dt,displayDate:_evFmtLong(dt)};
   }
   // "GP letter undated" → title "GP letter", date "Undated" (RB 2026-11-29).
