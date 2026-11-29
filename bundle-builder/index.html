@@ -7047,7 +7047,10 @@ async function buildBundle(){
     // bundle so it can always be reopened and regenerated. Non-blocking, a
     // backup failure never fails the build (the PDF is already downloaded).
     try{
-      const _bkSession=_buildSessionObject();
+      // The case details ride along, so Restore brings the case back with
+      // the documents (RB 2026-11-29).
+      const _bkSession=Object.assign(_buildSessionObject(),
+        (typeof window.ifyiCaseDetailsSnapshot==='function')?{caseDetails:window.ifyiCaseDetailsSnapshot()}:{});
       const _bkPdfs=new Map();
       for(const _d of docs){ if(!_d._synthetic && _d.file) _bkPdfs.set(_d.file.name,_d.file); }
       await GmiauBundleIO.downloadBundleFile(_bkSession, _bkPdfs, `${_slug}-${appealNo.replace(/\//g,'-')} backup`);
@@ -9418,7 +9421,10 @@ async function buildBundle(){
     // bundle so it can always be reopened and regenerated. Non-blocking, a
     // backup failure never fails the build (the PDF is already downloaded).
     try{
-      const _bkSession=_buildSessionObject();
+      // The case details ride along, so Restore brings the case back with
+      // the documents (RB 2026-11-29).
+      const _bkSession=Object.assign(_buildSessionObject(),
+        (typeof window.ifyiCaseDetailsSnapshot==='function')?{caseDetails:window.ifyiCaseDetailsSnapshot()}:{});
       const _bkPdfs=new Map();
       for(const _d of docs){ if(!_d._synthetic && _d.file) _bkPdfs.set(_d.file.name,_d.file); }
       await GmiauBundleIO.downloadBundleFile(_bkSession, _bkPdfs, `${_slug}-${appealNo.replace(/\//g,'-')} backup`);
@@ -11714,6 +11720,19 @@ async function buildBundle(){
     setStatus(`✓  Bundle ready: ${docOrder.length} documents, ${finalDoc.getPageCount()} pages`,'ok');
     window.gmiauRescueReport && window.gmiauRescueReport();
 
+    // Auto-download a JSON backup (session + embedded source PDFs + case
+    // details) beside the bundle, as Appeal and Application do: all bundles
+    // are equal, and Restore takes this file back (RB 2026-11-29).
+    // Non-blocking, a backup failure never fails the build.
+    try{
+      const _bkSession=Object.assign(_buildSessionObject(),
+        (typeof window.ifyiCaseDetailsSnapshot==='function')?{caseDetails:window.ifyiCaseDetailsSnapshot()}:{});
+      const _bkPdfs=new Map();
+      for(const _d of docs){ if(!_d._synthetic && _d.file) _bkPdfs.set(_d.file.name,_d.file); }
+      await GmiauBundleIO.downloadBundleFile(_bkSession, _bkPdfs, a.download.replace(/\.pdf$/i,'')+' backup');
+      setStatus(`✓  Bundle ready: ${docOrder.length} documents, ${finalDoc.getPageCount()} pages (+ JSON backup)`,'ok');
+    }catch(_e){ console.warn('auto JSON backup failed', _e); }
+
   }catch(err){
     console.error(err);
     setStatus(`Error: ${err.message}`,'err');
@@ -13774,6 +13793,19 @@ async function buildBundle(){
 
     setStatus(`✓  Bundle ready: ${docOrder.length} documents, ${finalDoc.getPageCount()} pages`,'ok');
     window.gmiauRescueReport && window.gmiauRescueReport();
+
+    // Auto-download a JSON backup (session + embedded source PDFs + case
+    // details) beside the bundle, as Appeal and Application do: all bundles
+    // are equal, and Restore takes this file back (RB 2026-11-29).
+    // Non-blocking, a backup failure never fails the build.
+    try{
+      const _bkSession=Object.assign(_buildSessionObject(),
+        (typeof window.ifyiCaseDetailsSnapshot==='function')?{caseDetails:window.ifyiCaseDetailsSnapshot()}:{});
+      const _bkPdfs=new Map();
+      for(const _d of docs){ if(!_d._synthetic && _d.file) _bkPdfs.set(_d.file.name,_d.file); }
+      await GmiauBundleIO.downloadBundleFile(_bkSession, _bkPdfs, a.download.replace(/\.pdf$/i,'')+' backup');
+      setStatus(`✓  Bundle ready: ${docOrder.length} documents, ${finalDoc.getPageCount()} pages (+ JSON backup)`,'ok');
+    }catch(_e){ console.warn('auto JSON backup failed', _e); }
 
   }catch(err){
     console.error(err);
@@ -16899,6 +16931,33 @@ restoreInput.addEventListener('change', async () => {
       if (droppedEntries) msg += ' ' + droppedEntries + ' country citation entr' + (droppedEntries===1?'y':'ies')
         + ' couldn’t be carried (this tool holds files, not citations).';
       setImportStatus('ok', msg);
+      return;
+    }
+    // The backup a BUILD downloads beside the bundle ("… backup.json"): one
+    // tab's session with its PDFs under `pdfs`, not the gmiau-bundle/1
+    // envelope the Backup button writes. Restore refused it as "not a bundle
+    // backup" (RB 2026-11-29), so it is wrapped as an envelope for its tab.
+    if (data && !data.schema && typeof data.tool === 'string' && data.pdfs && typeof data.pdfs === 'object'){
+      const tab = { appeal:'appeal', applications:'application', application:'application',
+                    jr:'jr', custom:'custom' }[data.tool];
+      if (!tab) throw new Error('That backup is from a bundle tab this version does not have (' + data.tool + ').');
+      const state = Object.assign({}, data, { _pdfs: data.pdfs });
+      delete state.pdfs; delete state.caseDetails;
+      // Case details first (newer build backups carry them), then the tab.
+      if (data.caseDetails && typeof data.caseDetails === 'object') applyCaseDetails({ shared: data.caseDetails }, f.name);
+      const fl = data.fields || {};
+      const client = {};
+      if (fl.appellant) client.appellant_name   = fl.appellant;
+      if (fl.courtRef)  client.appeal_reference = fl.courtRef;
+      await applyBundleEnvelope({
+        schema: 'gmiau-bundle/1', exported_by: 'bundle-builder:build-backup', client,
+        shared: { matterType: { appeal:'appeal', application:'application', jr:'judicial_review', custom:'custom' }[tab] },
+        tools: { [tab]: state },
+      }, f.name);
+      const n = Object.keys(data.pdfs).length;
+      setImportStatus('ok', '\u2713 Restored ' + f.name + ': ' + n + ' document' + (n === 1 ? '' : 's')
+        + (data.caseDetails ? ' and the case details.' : '. This older build backup does not hold the case details; check them.'));
+      restoreInput.value = '';
       return;
     }
     if (!data || typeof data.schema !== 'string' || !/^gmiau-bundle\/1(?:$|\s)/.test(data.schema)){
