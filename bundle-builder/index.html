@@ -2109,6 +2109,15 @@ window.ifyiOeEnabled = function(){
     } else if((m = single.exec(s))){
       const a = mkDate(+m[1], m[2], +m[3]);
       if(a){ sortDate = a; displayDate = fmt(a); title = s.slice(0, m.index); }
+    } else if((m = /(\d{4})[-_.](\d{1,2})[-_.](\d{1,2})\s*$/.exec(s)) ||
+              (m = /(\d{1,2})[-_.\/](\d{1,2})[-_.\/](\d{4})\s*$/.exec(s))){
+      // A trailing numeric date, "Letter 2026-11-24" or "Letter 24.11.2026",
+      // is the document date too; it used to stay in the title (RB 2026-11-29).
+      // A LEADING ISO date is still the filing prefix, stripped in step 1.
+      const iso = m[1].length === 4;
+      const y = +(iso ? m[1] : m[3]), mo = +m[2], d = +(iso ? m[3] : m[1]);
+      const a = (mo >= 1 && mo <= 12) ? mkDate(d, MON[mo-1], y) : null;
+      if(a){ sortDate = a; displayDate = fmt(a); title = s.slice(0, m.index); }
     }
     // 3. Tidy: collapse whitespace, drop a dangling separator. Keep case AND
     //    underscores (form refs rely on them). Never return an empty title.
@@ -2221,6 +2230,29 @@ window.ifyiReadBundleManifest = function(pdfDoc){
 };
 // Resolve a document's section/date at load time, honouring a File that carries
 // _ifyiMeta from a manifest (Debundle round-trip). Falls back to parsed values.
+// Take a document date out of a title, keeping the title's own casing (an
+// exhibit title, "AB-001 Signature 2026-11-24" → "AB-001 Signature"). Used
+// where the date has already been lifted into the date column by the tab's
+// parser, which title-cases and so cannot be reused for an exhibit.
+window.ifyiStripDateText = function(stem){
+  const MONP = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
+  const W = '[\\s\\-_.,]+', ORD = '(?:st|nd|rd|th)?';
+  const pats = [
+    /\b\d{4}[-./_ ]\d{1,2}[-./_ ]\d{1,2}\b/,
+    /\b\d{1,2}[-./_]\d{1,2}[-./_]\d{2,4}\b/,
+    new RegExp(`\\b\\d{1,2}${ORD}${W}(?:${MONP})${W}\\d{2,4}\\b`, 'i'),
+    new RegExp(`\\b(?:${MONP})${W}\\d{1,2}${ORD}${W}\\d{4}\\b`, 'i'),
+    /\b(?:19|20)\d{6}\b/,
+  ];
+  let s = String(stem || '');
+  const u = window.ifyiUndatedSplit ? window.ifyiUndatedSplit(s) : null;
+  if (u !== null) s = u;
+  else for (const r of pats){ if (r.test(s)){ s = s.replace(r, ' '); break; } }
+  s = s.replace(/\(\s*\)|\[\s*\]/g, ' ')
+       .replace(/[,;]?\s*\bdated\b\s*(?=$|[,;)\]])/i, '')
+       .replace(/\s+/g, ' ').replace(/[\s_\-–—,;]+$/, '').trim();
+  return s || String(stem || '').trim();
+};
 window.ifyiResolveDocMeta = function(file, fallbackSectionId, fallbackDisplayDate, fallbackSortDate, sections, fallbackCleanTitle){
   let sid = fallbackSectionId, dd = fallbackDisplayDate, sd = fallbackSortDate, ct = fallbackCleanTitle;
   const m = file && file._ifyiMeta;
@@ -2231,7 +2263,10 @@ window.ifyiResolveDocMeta = function(file, fallbackSectionId, fallbackDisplayDat
   if (!m && typeof _IFYI_EXHIBIT_RE !== 'undefined' && _IFYI_EXHIBIT_RE.test(_exStem)){
     const sec = _ifyiExhibitSection(sections);
     if (sec) sid = sec.id;
-    ct = _exStem;
+    // Titled exactly as the exhibit, but without the date the filename parse
+    // has already put in the date column: "AB-001 Signature 2026-11-24" was
+    // printed with its date in the title AND the column (RB 2026-11-29).
+    ct = dd ? window.ifyiStripDateText(_exStem) : _exStem;
   }
   if(m){
     // The title the bundle's own index carried beats one re-derived from the

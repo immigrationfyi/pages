@@ -7512,6 +7512,15 @@ window.ifyiOeEnabled = function(){
     } else if((m = single.exec(s))){
       const a = mkDate(+m[1], m[2], +m[3]);
       if(a){ sortDate = a; displayDate = fmt(a); title = s.slice(0, m.index); }
+    } else if((m = /(\d{4})[-_.](\d{1,2})[-_.](\d{1,2})\s*$/.exec(s)) ||
+              (m = /(\d{1,2})[-_.\/](\d{1,2})[-_.\/](\d{4})\s*$/.exec(s))){
+      // A trailing numeric date, "Letter 2026-11-24" or "Letter 24.11.2026",
+      // is the document date too; it used to stay in the title (RB 2026-11-29).
+      // A LEADING ISO date is still the filing prefix, stripped in step 1.
+      const iso = m[1].length === 4;
+      const y = +(iso ? m[1] : m[3]), mo = +m[2], d = +(iso ? m[3] : m[1]);
+      const a = (mo >= 1 && mo <= 12) ? mkDate(d, MON[mo-1], y) : null;
+      if(a){ sortDate = a; displayDate = fmt(a); title = s.slice(0, m.index); }
     }
     // 3. Tidy: collapse whitespace, drop a dangling separator. Keep case AND
     //    underscores (form refs rely on them). Never return an empty title.
