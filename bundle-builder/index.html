@@ -2624,8 +2624,21 @@ window.ifyiSaveIndexOnly = async function(finalDoc, ciPages, bundleName){
     const n = Math.min(ciPages | 0, finalDoc.getPageCount());
     if (n < 1) return false;
     const out = await PDFDocument.create();
-    const pages = await out.copyPages(finalDoc, Array.from({ length: n }, (_, i) => i));
-    for (const pg of pages){ pg.node.delete(PDFName.of('Annots')); out.addPage(pg); }
+    // Take the links off BEFORE copying, and put them back after. copyPages
+    // copies everything a page refers to, and every index link refers to a
+    // body page: removing the links from the copy afterwards still left every
+    // linked page, scans and all, in the file, so a 2-page index weighed as
+    // much as the whole bundle (RB 2026-11-29: 16 MB beside a 17 MB bundle).
+    const src = finalDoc.getPages().slice(0, n);
+    const saved = src.map(pg => pg.node.get(PDFName.of('Annots')));
+    src.forEach(pg => pg.node.delete(PDFName.of('Annots')));
+    let pages;
+    try {
+      pages = await out.copyPages(finalDoc, Array.from({ length: n }, (_, i) => i));
+    } finally {
+      src.forEach((pg, i) => { if (saved[i] !== undefined) pg.node.set(PDFName.of('Annots'), saved[i]); });
+    }
+    for (const pg of pages) out.addPage(pg);
     const base = String(bundleName || 'Bundle').replace(/\.pdf$/i, '');
     try { out.setTitle((finalDoc.getTitle() || base) + ' (index)'); } catch(_){}
     out.setCreator('GMIAU Bundle Builder');
@@ -7120,7 +7133,7 @@ async function buildBundle(){
     document.body.appendChild(a);a.click();document.body.removeChild(a);
     setTimeout(()=>URL.revokeObjectURL(url),15000);
     // Index-only copy beside it, when ticked (Case Details → Extra files).
-    if (window.ifyiBundleOptions?.().indexOnlyCopy) await window.ifyiSaveIndexOnly(finalDoc, ciPages, a.download);
+    if (window.ifyiBundleOptions?.().indexOnlyPdf) await window.ifyiSaveIndexOnly(finalDoc, ciPages, a.download);
 
     setStatus(`✓  Bundle ready: ${docOrder.length} documents, ${finalDoc.getPageCount()} pages`,'ok');
     window.gmiauRescueReport && window.gmiauRescueReport();
@@ -9496,7 +9509,7 @@ async function buildBundle(){
     document.body.appendChild(a);a.click();document.body.removeChild(a);
     setTimeout(()=>URL.revokeObjectURL(url),15000);
     // Index-only copy beside it, when ticked (Case Details → Extra files).
-    if (window.ifyiBundleOptions?.().indexOnlyCopy) await window.ifyiSaveIndexOnly(finalDoc, ciPages, a.download);
+    if (window.ifyiBundleOptions?.().indexOnlyPdf) await window.ifyiSaveIndexOnly(finalDoc, ciPages, a.download);
 
     setStatus(`✓  Bundle ready: ${docOrder.length} documents, ${finalDoc.getPageCount()} pages`,'ok');
     window.gmiauRescueReport && window.gmiauRescueReport();
@@ -11801,7 +11814,7 @@ async function buildBundle(){
     document.body.appendChild(a);a.click();document.body.removeChild(a);
     setTimeout(()=>URL.revokeObjectURL(url),15000);
     // Index-only copy beside it, when ticked (Case Details → Extra files).
-    if (window.ifyiBundleOptions?.().indexOnlyCopy) await window.ifyiSaveIndexOnly(finalDoc, ciPages, a.download);
+    if (window.ifyiBundleOptions?.().indexOnlyPdf) await window.ifyiSaveIndexOnly(finalDoc, ciPages, a.download);
 
     setStatus(`✓  Bundle ready: ${docOrder.length} documents, ${finalDoc.getPageCount()} pages`,'ok');
     window.gmiauRescueReport && window.gmiauRescueReport();
@@ -13877,7 +13890,7 @@ async function buildBundle(){
     document.body.appendChild(a);a.click();document.body.removeChild(a);
     setTimeout(()=>URL.revokeObjectURL(url),15000);
     // Index-only copy beside it, when ticked (Case Details → Extra files).
-    if (window.ifyiBundleOptions?.().indexOnlyCopy) await window.ifyiSaveIndexOnly(finalDoc, ciPages, a.download);
+    if (window.ifyiBundleOptions?.().indexOnlyPdf) await window.ifyiSaveIndexOnly(finalDoc, ciPages, a.download);
 
     setStatus(`✓  Bundle ready: ${docOrder.length} documents, ${finalDoc.getPageCount()} pages`,'ok');
     window.gmiauRescueReport && window.gmiauRescueReport();
@@ -15472,7 +15485,7 @@ function _drawCoverMastheadPdfLib({ drawL, drawR, fR, fB, FS, mX, L, isJR, isUT,
   }
   return y;
 }
-const shared = { gmiau:'', matter:'', name:'', preparer:'', matterType:'', respondent:'', jrCourt:'', bundleTitle:'', jrMatterLine:'auto', jrMatterLineOther:'', jrPartyList:'classic', jrLitigationFriend:'', jrHeadingUppercase:false, appealBundleType:'ftt', applicationCaseType:'further_submissions', applicationCoverTitle:'', applicationPaginate:true, paginateFromCover:false, pageNumCoverStamp:'all', applicationDependants:'', applicationHasDependants:false, jrDefendant:'The Secretary of State for the Home Department', anonymity:'none', numberParties:false, confidentialHeader:false, draftWatermark:false, indexOnlyCopy:false, lockEnabled:false, lockUserPassword:'', lockOwnerPassword:'', customMasthead: _emptyCustomMasthead() };
+const shared = { gmiau:'', matter:'', name:'', preparer:'', matterType:'', respondent:'', jrCourt:'', bundleTitle:'', jrMatterLine:'auto', jrMatterLineOther:'', jrPartyList:'classic', jrLitigationFriend:'', jrHeadingUppercase:false, appealBundleType:'ftt', applicationCaseType:'further_submissions', applicationCoverTitle:'', applicationPaginate:true, paginateFromCover:false, pageNumCoverStamp:'all', applicationDependants:'', applicationHasDependants:false, jrDefendant:'The Secretary of State for the Home Department', anonymity:'none', numberParties:false, confidentialHeader:false, draftWatermark:false, indexOnlyPdf:true, lockEnabled:false, lockUserPassword:'', lockOwnerPassword:'', customMasthead: _emptyCustomMasthead() };
 // Translate any anonymity input into the tri-state vocabulary.
 // Legacy boolean from earlier shells: true → 'requested', false → 'none'.
 const _ANON_VALID = new Set(['none', 'requested', 'made']);
@@ -15519,7 +15532,7 @@ try {
       } else if (k === 'numberParties'){
         if (typeof s.numberParties === 'boolean') shared.numberParties = s.numberParties;
       } else if (typeof s[k] === 'string') shared[k] = s[k];
-      else if ((k === 'applicationPaginate' || k === 'applicationHasDependants' || k === 'confidentialHeader' || k === 'draftWatermark' || k === 'indexOnlyCopy' || k === 'lockEnabled' || k === 'jrHeadingUppercase') && typeof s[k] === 'boolean') shared[k] = s[k];
+      else if ((k === 'applicationPaginate' || k === 'applicationHasDependants' || k === 'confidentialHeader' || k === 'draftWatermark' || k === 'indexOnlyPdf' || k === 'lockEnabled' || k === 'jrHeadingUppercase') && typeof s[k] === 'boolean') shared[k] = s[k];
     }
   }
 } catch(e){}
@@ -15767,7 +15780,7 @@ window.ifyiBundleOptions = function(){
     // Per-case PDF overlays (toggled in Case Details → Document protection).
     confidentialHeader:  !!shared.confidentialHeader,
     draftWatermark:      !!shared.draftWatermark,
-    indexOnlyCopy:       !!shared.indexOnlyCopy,
+    indexOnlyPdf:       !!shared.indexOnlyPdf,
     lockEnabled:         !!shared.lockEnabled,
     lockUserPassword:    shared.lockUserPassword || '',
     lockOwnerPassword:   shared.lockOwnerPassword || '',
@@ -15812,11 +15825,13 @@ if (_draftEl){
   _draftEl.checked = !!shared.draftWatermark;
   _draftEl.addEventListener('change', () => { shared.draftWatermark = _draftEl.checked; saveShared(); });
 }
-// Extra files → index-only copy (RB 2026-11-29). Read at build time.
+// Extra files → index-only copy (RB 2026-11-29). Read at build time. On by
+// default (RB 2026-11-29, same day): the key was renamed from indexOnlyCopy so
+// the "off" every browser saved under the old name does not hold it off.
 const _idxOnlyEl = document.getElementById('cd-index-only');
 if (_idxOnlyEl){
-  _idxOnlyEl.checked = !!shared.indexOnlyCopy;
-  _idxOnlyEl.addEventListener('change', () => { shared.indexOnlyCopy = _idxOnlyEl.checked; saveShared(); });
+  _idxOnlyEl.checked = !!shared.indexOnlyPdf;
+  _idxOnlyEl.addEventListener('change', () => { shared.indexOnlyPdf = _idxOnlyEl.checked; saveShared(); });
 }
 // Lock for distribution: master toggle reveals/hides the password fields.
 const _lockEl     = document.getElementById('cd-lock-enabled');
