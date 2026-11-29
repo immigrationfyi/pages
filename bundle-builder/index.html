@@ -2253,6 +2253,48 @@ window.ifyiStripDateText = function(stem){
        .replace(/\s+/g, ' ').replace(/[\s_\-–—,;]+$/, '').trim();
   return s || String(stem || '').trim();
 };
+// The index title, without the document's own date when that date is printed
+// beside it anyway (date column, or " - date" after the title). Titles saved
+// before a parser fix (a restored backup, a debundled bundle, the browser's
+// saved session) still carry the date, and the index printed it twice
+// (RB 2026-11-29: "HT-002 Photograph … 2023-07-09 | 09/07/2023"). Only a date
+// that IS the document's date comes out; "Letter of 3 May 2019" with a 2024
+// date keeps its words. "undated" comes out of an Undated document's title.
+window.ifyiIndexTitle = function(title, sortDate, displayDate){
+  let s = String(title || '');
+  if (!s) return s;
+  if (window.ifyiIsUndated && window.ifyiIsUndated(displayDate)){
+    const u = window.ifyiUndatedSplit ? window.ifyiUndatedSplit(s) : null;
+    return u !== null ? u : s;
+  }
+  let d = sortDate instanceof Date ? sortDate : (sortDate ? new Date(sortDate) : null);
+  if (!d || isNaN(d)) return s;
+  const Y = d.getFullYear(), M = d.getMonth() + 1, D = d.getDate();
+  const MONV = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+  const MONP = 'Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?';
+  const W = '[\\s\\-_.,]+', ORD = '(?:st|nd|rd|th)?';
+  const yr = v => { v = +v; return v < 100 ? (v < 50 ? 2000 + v : 1900 + v) : v; };
+  const pats = [
+    [/\b(\d{4})[-./_ ](\d{1,2})[-./_ ](\d{1,2})\b/g,               m => [+m[1], +m[2], +m[3]]],
+    [/\b(\d{1,2})[-./_](\d{1,2})[-./_](\d{4}|\d{2})\b/g,            m => [yr(m[3]), +m[2], +m[1]]],
+    [/\b((?:19|20)\d{2})(\d{2})(\d{2})\b/g,                         m => [+m[1], +m[2], +m[3]]],
+    [new RegExp(`\\b(\\d{1,2})${ORD}${W}(${MONP})${W}(\\d{4}|\\d{2})\\b`, 'gi'), m => [yr(m[3]), MONV[m[2].slice(0,3).toLowerCase()], +m[1]]],
+    [new RegExp(`\\b(${MONP})${W}(\\d{1,2})${ORD}${W}(\\d{4})\\b`, 'gi'),        m => [+m[3], MONV[m[1].slice(0,3).toLowerCase()], +m[2]]],
+  ];
+  let hit = false;
+  for (const [re, ymd] of pats){
+    s = s.replace(re, (...a) => {
+      const [y, mo, da] = ymd(a);
+      if (y === Y && mo === M && da === D){ hit = true; return ' '; }
+      return a[0];
+    });
+  }
+  if (!hit) return String(title);
+  s = s.replace(/\(\s*\)|\[\s*\]/g, ' ')
+       .replace(/[,;]?\s*\bdated\b\s*(?=$|[,;)\]])/i, '')
+       .replace(/\s+/g, ' ').replace(/[\s_\-–—,;]+$/, '').trim();
+  return s || String(title);
+};
 window.ifyiResolveDocMeta = function(file, fallbackSectionId, fallbackDisplayDate, fallbackSortDate, sections, fallbackCleanTitle){
   let sid = fallbackSectionId, dd = fallbackDisplayDate, sd = fallbackSortDate, ct = fallbackCleanTitle;
   const m = file && file._ifyiMeta;
@@ -6839,7 +6881,7 @@ function buildPlan(ciPages){
       const dispStart=_fromCover?(pageCursor+1):(pageCursor-ciPages+1);
       const dispEnd=dispStart+doc.pageCount-1;
       const displayPrefix=_itemPrefix(scheme,sectionIdx,itemInSection,globalNum);
-      items.push({title:doc.cleanTitle,displayDate:doc.displayDate||null,startPage:dispStart,endPage:dispEnd,globalNum,displayPrefix,targetPageInFinal:pageCursor});
+      items.push({title:window.ifyiIndexTitle(doc.cleanTitle,doc.sortDate,doc.displayDate),displayDate:doc.displayDate||null,startPage:dispStart,endPage:dispEnd,globalNum,displayPrefix,targetPageInFinal:pageCursor});
       docOrder.push({doc,sectionName:sec.name,sectionDisplayName:_sectionDisplayName(scheme,sectionIdx,sec.name),sectionPageIdx,pageIdx:pageCursor,displayPrefix});
       globalNum++;
       itemInSection++;
@@ -9259,7 +9301,7 @@ function buildPlan(ciPages){
       const dispStart=_fromCover?(pageCursor+1):(pageCursor-ciPages+1);
       const dispEnd=dispStart+doc.pageCount-1;
       const displayPrefix=_itemPrefix(scheme,sectionIdx,itemInSection,globalNum);
-      items.push({title:doc.cleanTitle,displayDate:doc.displayDate||null,startPage:dispStart,endPage:dispEnd,globalNum,displayPrefix,targetPageInFinal:pageCursor});
+      items.push({title:window.ifyiIndexTitle(doc.cleanTitle,doc.sortDate,doc.displayDate),displayDate:doc.displayDate||null,startPage:dispStart,endPage:dispEnd,globalNum,displayPrefix,targetPageInFinal:pageCursor});
       docOrder.push({doc,sectionName:sec.name,sectionDisplayName:_sectionDisplayName(scheme,sectionIdx,sec.name),sectionPageIdx,pageIdx:pageCursor,displayPrefix});
       globalNum++;
       itemInSection++;
@@ -11562,7 +11604,7 @@ function buildPlan(ciPages){
       const dispStart=_fromCover?(pageCursor+1):(pageCursor-ciPages+1);
       const dispEnd=dispStart+doc.pageCount-1;
       const displayPrefix=_itemPrefix(scheme,sectionIdx,itemInSection,globalNum);
-      items.push({title:doc.cleanTitle,displayDate:doc.displayDate||null,startPage:dispStart,endPage:dispEnd,globalNum,displayPrefix,targetPageInFinal:pageCursor});
+      items.push({title:window.ifyiIndexTitle(doc.cleanTitle,doc.sortDate,doc.displayDate),displayDate:doc.displayDate||null,startPage:dispStart,endPage:dispEnd,globalNum,displayPrefix,targetPageInFinal:pageCursor});
       docOrder.push({doc,sectionName:sec.name,sectionDisplayName:_sectionDisplayName(scheme,sectionIdx,sec.name),sectionPageIdx,pageIdx:pageCursor,displayPrefix});
       globalNum++;
       itemInSection++;
@@ -13621,7 +13663,7 @@ function buildPlan(ciPages){
       const dispStart=_fromCover?(pageCursor+1):(pageCursor-ciPages+1);
       const dispEnd=dispStart+doc.pageCount-1;
       const displayPrefix=_itemPrefix(scheme,sectionIdx,itemInSection,globalNum);
-      items.push({title:doc.cleanTitle,displayDate:doc.displayDate||null,startPage:dispStart,endPage:dispEnd,globalNum,displayPrefix,targetPageInFinal:pageCursor});
+      items.push({title:window.ifyiIndexTitle(doc.cleanTitle,doc.sortDate,doc.displayDate),displayDate:doc.displayDate||null,startPage:dispStart,endPage:dispEnd,globalNum,displayPrefix,targetPageInFinal:pageCursor});
       docOrder.push({doc,sectionName:sec.name,sectionDisplayName:_sectionDisplayName(scheme,sectionIdx,sec.name),sectionPageIdx,pageIdx:pageCursor,displayPrefix});
       globalNum++;
       itemInSection++;
