@@ -807,21 +807,41 @@ function bgSortBar(sec){
 }
 
 /* ---------- country background information (PD §10.6) - lifted ---------- */
+/* PD 10.6(a): the schedule is set out by reference to each disputed issue.
+   Groups follow DISPUTED_ISSUES, then other issues in the order first met,
+   then entries with no issue. Country guidance comes first within each group. */
+function groupedCountryEntries(sec){
+  const groups = new Map();
+  orderedCountryEntries(sec).forEach(e => {
+    const iss = (e.issue||"").trim();
+    const ci = DISPUTED_ISSUES.findIndex(d=>d.toLowerCase()===iss.toLowerCase());
+    const name = ci>=0 ? DISPUTED_ISSUES[ci] : iss;
+    const key = name.toLowerCase();
+    if (!groups.has(key)) groups.set(key, { issue:name, entries:[] });
+    groups.get(key).entries.push(e);
+  });
+  return [...groups.values()].sort((a,b)=>{ const ka=issueSortKey(a), kb=issueSortKey(b);
+    if (ka[0]!==kb[0]) return ka[0]-kb[0];
+    return ka[0]===0 ? (ka[1]<kb[1]?-1:ka[1]>kb[1]?1:0) : 0; });   // other issues keep first-met order
+}
 function estimateSchedulePages(sec){
   const ents = sec.entries||[]; if (!ents.length) return 0;
-  const CPL=92, LPP=38; let lines=3;
+  const CPL=80, LPP=38; let lines=3 + groupedCountryEntries(sec).length*2;
   ents.forEach(e=>{ lines+=2;
-    const fs = e.type==="cg" ? [e.title,e.citation,e.paras,e.issue,e.why] : [e.title,e.extract,e.issue,e.why,e.source];
+    const fs = e.type==="cg" ? [e.title,e.citation,e.paras,e.why,e.url] : [e.title,e.extract,e.why,e.source];
     fs.forEach(t=>{ if(t&&String(t).trim()) lines += 1 + Math.ceil(String(t).length/CPL); });
     lines+=1;
   });
   return Math.max(1, Math.ceil(lines/LPP));
 }
+function overLimitMsg(pages){
+  return `⚠ About ${pages} pages, over the 12-page limit. You can still produce it, but to rely on it you need the Tribunal's permission: apply in writing, give your reasons, and attach the schedule (Practice Direction para 10.8).`;
+}
 function refreshCountryCounter(sec){
   const pages = estimateSchedulePages(sec), n = (sec.entries||[]).length;
   const c = $("#csBody").querySelector(".cs-counter");
   if (c){ c.className = "cs-counter"+(pages>12?" over":"");
-    c.textContent = pages>12 ? `⚠ About ${pages} pages, over the 12-page limit. You can still produce it, but you may need the Tribunal's permission to rely on a longer schedule.`
+    c.textContent = pages>12 ? overLimitMsg(pages)
                              : `About ${pages} of 12 page${pages===1?"":"s"} used.`; }
   const b = $("#csBadge");
   if (b){ b.textContent = `${n} ${n===1?"entry":"entries"} · ~${pages}/12 pp`; b.className="header-badge"+(pages>12?" over":""); }
@@ -861,7 +881,7 @@ function renderCountryBody(host, sec){
   host.append(el("label",{class:"cs-field full cs-country"}, el("span",{class:"cs-lab"},"Country (this case turns on conditions in)"), cInput));
   host.append(resBox);
   host.append(el("div",{class:"cs-counter"+(pages>12?" over":"")},
-    pages>12 ? `⚠ About ${pages} pages, over the 12-page limit. You can still produce it, but you may need the Tribunal's permission to rely on a longer schedule.`
+    pages>12 ? overLimitMsg(pages)
              : `About ${pages} of 12 page${pages===1?"":"s"} used.`));
   const cgN = (sec.entries||[]).filter(e=>e.type==="cg").length;
   const bgN = (sec.entries||[]).filter(e=>e.type!=="cg").length;
@@ -1060,13 +1080,29 @@ function render(){
 /* ============================================================
    PDF - the lifted renderCountrySchedule + outline
    ============================================================ */
-/* Lifted from bundle's renderCountrySchedule. Starts a body-page counter at 0,
-   returns the count, and (given a `marks` array) records one entry per item for
-   the PDF outline. No cover and no page numbers: this schedule is meant to be
-   inserted into an appeal bundle, which supplies its own cover + pagination. */
+/* Shared with the Bundle Builder's renderer. Starts a body-page counter at 0,
+   returns the count, and (given a `marks` array) records one mark per
+   disputed-issue heading and per entry for the PDF outline. No cover and no
+   page numbers: this schedule is meant to be inserted into an appeal bundle,
+   which supplies its own cover + pagination.
+   Practice Direction (FtT IAC, 1 Nov 2024) section 10:
+     10.6(a) entries set out by reference to each disputed issue (one heading per issue);
+     10.6(c) the source is a working hyperlink (a PDF link annotation, not just text);
+     para 1.6 every line at 12pt or more with 1.5 line spacing, labels included. */
+function addUriLink(page, x, y, w, h, url){
+  const { PDFName, PDFString } = PDFLib;
+  const ctx = page.doc.context;
+  const ref = ctx.register(ctx.obj({ Type:"Annot", Subtype:"Link", Rect:[x, y, x+w, y+h], Border:[0,0,0],
+    A:{ Type:"Action", S:"URI", URI:PDFLib.PDFHexString.of(Array.from(new TextEncoder().encode(url)).map(b=>b.toString(16).padStart(2,"0")).join("")) } }));
+  const cur = page.node.get(PDFName.of("Annots"));
+  const arr = cur ? ctx.lookup(cur) : null;
+  if (arr && typeof arr.push === "function") arr.push(ref);
+  else page.node.set(PDFName.of("Annots"), ctx.obj([ref]));
+}
+const firstUrl = t => { const m = /https?:\/\/[^\s<>"]+/i.exec(String(t||"")); return m ? m[0].replace(/[)\].,;]+$/,"") : ""; };
 function renderCountrySchedule(out, sec, bodyPageNo, boldFont, bodyFont, marks){
   const { rgb } = PDFLib;
-  const SIZE=12, LH=SIZE*1.5, INK=rgb(0.1,0.13,0.19), MUT=rgb(0.36,0.4,0.46), LINE=rgb(0.82,0.85,0.9);
+  const SIZE=12, LH=SIZE*1.5, INK=rgb(0.1,0.13,0.19), MUT=rgb(0.36,0.4,0.46), LINE=rgb(0.82,0.85,0.9), LINK=rgb(0.04,0.3,0.66);
   const maxW = A4.w - MARGIN*2;
   let page=null, y=0, cont=false;
   // word-wrap; hard-breaks a single over-wide token (e.g. a long URL) at the
@@ -1092,25 +1128,48 @@ function renderCountrySchedule(out, sec, bodyPageNo, boldFont, bodyFont, marks){
     return lines;
   };
   const newPage = () => { page=out.addPage([A4.w,A4.h]); bodyPageNo++; y=A4.h-MARGIN;
-    page.drawText(cont?"Country background information (continued)":"Country background information",{x:MARGIN,y,size:15,font:boldFont,color:INK});
+    page.drawText(cont?"Country information evidence schedule (continued)":"Country information evidence schedule",{x:MARGIN,y,size:15,font:boldFont,color:INK});
     y-=22; page.drawLine({start:{x:MARGIN,y},end:{x:A4.w-MARGIN,y},thickness:0.8,color:LINE}); y-=22; cont=true; };
   const ensure = need => { if (!page || y-need < MARGIN+14) newPage(); };
-  const field = (label,val) => { if (!val||!String(val).trim()) return; ensure(LH*2);
-    page.drawText(label,{x:MARGIN,y,size:9.5,font:boldFont,color:MUT}); y-=14;
-    for (const ln of wrapLines(val)){ ensure(LH); if (ln) page.drawText(ln,{x:MARGIN,y,size:SIZE,font:bodyFont,color:INK}); y-=LH; }
+  // asLink: the value's first URL becomes a clickable link over every line drawn
+  const field = (label,val,asLink) => { if (!val||!String(val).trim()) return; ensure(LH*2);
+    page.drawText(label,{x:MARGIN,y,size:SIZE,font:boldFont,color:MUT}); y-=LH;
+    const url = asLink ? firstUrl(val) : "";
+    for (const ln of wrapLines(val)){ ensure(LH);
+      if (ln){ page.drawText(ln,{x:MARGIN,y,size:SIZE,font:bodyFont,color:url?LINK:INK});
+        if (url) addUriLink(page, MARGIN, y-3, bodyFont.widthOfTextAtSize(ln,SIZE), SIZE+3, url); }
+      y-=LH; }
     y-=4; };
   newPage();
-  if (sec.country && String(sec.country).trim()){ page.drawText("Country: "+sec.country, {x:MARGIN,y,size:11,font:boldFont,color:MUT}); y-=LH+4; }
-  orderedCountryEntries(sec).forEach((e,idx)=>{
-    ensure(LH*3);
-    const caseLine = [e.title,e.citation].map(s=>(s||"").trim()).filter(Boolean).join(" ");
-    if (marks) marks.push({ type:e.type, label: e.type==="cg" ? (caseLine||"(untitled case)") : (e.title||e.issue||"(untitled)"), page: bodyPageNo, top: Math.min(A4.h-4, y+20) });
-    page.drawText(`${idx+1}. ${e.type==="cg"?"Country guidance case":"Country background information"}`,{x:MARGIN,y,size:12.5,font:boldFont,color:INK}); y-=LH;
-    if (e.type==="cg"){ field("Case",caseLine); field("Paragraph(s)",e.paras); field("Disputed issue",e.issue); field("Why it matters",e.why); field("Source",e.url); }
-    else { field("Title",e.title); field("Extract",e.extract); field("Disputed issue",e.issue); field("Source",e.source); field("Why it matters",e.why); }
-    ensure(10); page.drawLine({start:{x:MARGIN,y:y+4},end:{x:A4.w-MARGIN,y:y+4},thickness:0.4,color:LINE}); y-=14;
+  if (sec.country && String(sec.country).trim()){ page.drawText("Country: "+sec.country, {x:MARGIN,y,size:SIZE,font:boldFont,color:MUT}); y-=LH+4; }
+  let n = 0;
+  groupedCountryEntries(sec).forEach(g=>{
+    ensure(LH*4);
+    const head = g.issue ? "Disputed issue: "+g.issue : "Disputed issue not stated";
+    if (marks) marks.push({ kind:"issue", label: head, page: bodyPageNo, top: Math.min(A4.h-4, y+20) });
+    for (const ln of wrapLines(head)){ ensure(LH); page.drawText(ln,{x:MARGIN,y,size:13,font:boldFont,color:INK}); y-=LH; }
+    y-=4;
+    g.entries.forEach(e=>{
+      ensure(LH*3); n++;
+      const caseLine = [e.title,e.citation].map(s=>(s||"").trim()).filter(Boolean).join(" ");
+      if (marks) marks.push({ kind:"entry", type:e.type, label: e.type==="cg" ? (caseLine||"(untitled case)") : (e.title||firstUrl(e.source)||"(untitled)"), page: bodyPageNo, top: Math.min(A4.h-4, y+20) });
+      page.drawText(`${n}. ${e.type==="cg"?"Country guidance case":"Country background information"}`,{x:MARGIN,y,size:SIZE,font:boldFont,color:INK}); y-=LH;
+      if (e.type==="cg"){ field("Case",caseLine); field("Paragraph(s)",e.paras); field("Why it matters",e.why); field("Source",e.url,true); }
+      else { field("Title",e.title); field("Extract",e.extract); field("Why it matters",e.why); field("Source",e.source,true); }
+      ensure(10); page.drawLine({start:{x:MARGIN,y:y+4},end:{x:A4.w-MARGIN,y:y+4},thickness:0.4,color:LINE}); y-=14;
+    });
   });
   return bodyPageNo;
+}
+/* What the schedule still lacks against PD section 10, as plain sentences. */
+function scheduleProblems(sec, pages){
+  const ents = sec.entries||[], out = [];
+  const noIssue = ents.filter(e=>!(e.issue||"").trim()).length;
+  const noLink = ents.filter(e=>e.type!=="cg" && !firstUrl(e.source)).length;
+  if (noIssue) out.push(`${noIssue} entr${noIssue===1?"y does":"ies do"} not say which disputed issue ${noIssue===1?"it relates":"they relate"} to (para 10.6(a)). ${noIssue===1?"It is":"They are"} listed under "Disputed issue not stated".`);
+  if (noLink) out.push(`${noLink} background entr${noLink===1?"y has":"ies have"} no web link to the source document (para 10.6(c)).`);
+  if (pages>12) out.push(`The schedule is ${pages} pages, over the 12-page limit (para 10.6(b)). To rely on it, apply to the Tribunal in writing with reasons and attach the schedule (para 10.8).`);
+  return out;
 }
 
 /* PDF outline / bookmarks - ported verbatim from bundle's addOutlines.
@@ -1187,7 +1246,7 @@ async function exportSchedule(){
     const { PDFDocument, StandardFonts } = PDFLib;
     P.set(15, "Building the document");
     const out = await PDFDocument.create();
-    out.setTitle("Country Background Information" + (sec.country ? ": "+sec.country : ""));
+    out.setTitle("Country Information Evidence Schedule" + (sec.country ? ": "+sec.country : ""));
     out.setProducer("country.immigration.fyi");
     // Embed the schedule JSON in the document metadata so the PDF can be
     // imported straight back in (see importFile()).
@@ -1201,19 +1260,17 @@ async function exportSchedule(){
     const marks = [];
     renderCountrySchedule(out, sec, 0, fontBold, fontBody, marks);
 
-    // PDF outline — same rules as the bundle's country section:
-    //   Country Schedule › Country Guidance Case(s) › <citation>…
-    //                     › Country Background Information › <disputed issue>…
-    const cg = marks.filter(x => x.type === "cg"), bg = marks.filter(x => x.type !== "cg");
+    // PDF outline, by disputed issue (PD 10.6(a)), same as the Bundle Builder:
+    //   Country Schedule › Disputed issue: <issue> › <citation or title>…
     const kids = [];
-    if (cg.length) kids.push({ title: cg.length > 1 ? "Country Guidance Cases" : "Country Guidance Case",
-                               pageIdx: cg[0].page - 1, top: cg[0].top,
-                               children: cg.map(x => ({ title: x.label, pageIdx: x.page - 1, top: x.top })) });
-    if (bg.length) kids.push({ title: "Country Background Information",
-                               pageIdx: bg[0].page - 1, top: bg[0].top,
-                               children: bg.map(x => ({ title: x.label, pageIdx: x.page - 1, top: x.top })) });
+    marks.forEach(x => {
+      const node = { title: x.label, pageIdx: x.page - 1, top: x.top, children: [] };
+      if (x.kind === "issue" || !kids.length) kids.push(node);
+      else kids[kids.length - 1].children.push(node);
+    });
     try { addOutlines(out, [{ title: "Country Schedule", pageIdx: 0, top: A4.h, children: kids }]); }
     catch (e) { console.warn("outline build failed", e); }
+    const problems = scheduleProblems(sec, out.getPageCount());
 
     P.set(80, "Writing the PDF");
     const pdfBytes = await out.save();
@@ -1221,6 +1278,7 @@ async function exportSchedule(){
     P.set(95, "Saving to your device");
     downloadBlob(new Blob([jsonStr], { type:"application/json" }), "country-schedule.json");
     toast("Schedule exported. PDF and a re-importable JSON downloaded");
+    if (problems.length) alert("The schedule was exported, but it does not yet meet the Practice Direction, section 10:\n\n- " + problems.join("\n- "));
   } catch(err){
     console.error(err); toast("Something went wrong while exporting the schedule: " + err.message, true);
   } finally {
