@@ -19033,6 +19033,17 @@ activate(_tabKnown ? _bootInitial : 'case-details');
     if (arr && typeof arr.push === 'function') arr.push(ref);
     else page.node.set(PDFName.of('Annots'), ctx.obj([ref]));
   }
+  // Section 1: each country guidance case once, as a link, no commentary (RB 2026-12-15).
+  function cgListEntries(sec){
+    const seen = new Set(), list = [];
+    orderedEntries(sec).forEach(e => {
+      if (e.type !== 'cg') return;
+      const key = (String(e.citation || '').replace(/\s+/g, ' ').trim() || String(e.title || '').trim()).toLowerCase();
+      if (!key || seen.has(key)) return;
+      seen.add(key); list.push(e);
+    });
+    return list;
+  }
   function renderCountrySchedule(out, sec, fontBold, fontHelv, marks){
     const { rgb } = PDFLib;
     const SIZE = 12, LH = SIZE * 1.5, INK = rgb(0.1,0.13,0.19), MUT = rgb(0.36,0.4,0.46), LINE = rgb(0.82,0.85,0.9), LINK = rgb(0.04,0.3,0.66);
@@ -19071,28 +19082,42 @@ activate(_tabKnown ? _bootInitial : 'case-details');
       y -= 4; };
     newPage();
     if (sec.country && String(sec.country).trim()){ page.drawText(san('Country: ' + sec.country), { x:MARGIN, y, size:SIZE, font:fontBold, color:MUT }); y -= LH + 4; }
+    const mk = (lvl, label) => { if (marks) marks.push({ lvl, label, pageIndex: out.getPageCount() - 1 }); };
+    const heading = (text, size) => { for (const ln of wrapLines(text)){ ensure(LH); page.drawText(ln, { x:MARGIN, y, size, font:fontBold, color:INK }); y -= LH; } y -= 4; };
+    const caseOf = e => [e.title, e.citation].map(s => String(s || '').trim()).filter(Boolean).join(' ');
+    // 1. Country guidance cases: name, citation and link only.
+    const cgs = cgListEntries(sec);
+    if (cgs.length){
+      ensure(LH * 4); mk(1, 'Country guidance cases'); heading('Country guidance cases', 14);
+      cgs.forEach((e, i) => {
+        ensure(LH * 2); mk(2, caseOf(e) || ('Case ' + (i + 1)));
+        const url = firstUrl(e.url);
+        for (const ln of wrapLines((i + 1) + '. ' + (caseOf(e) || '(untitled case)'))){ ensure(LH);
+          page.drawText(ln, { x:MARGIN, y, size:SIZE, font:fontHelv, color:url ? LINK : INK });
+          if (url) addUriLink(page, MARGIN, y - 3, fontHelv.widthOfTextAtSize(ln, SIZE), SIZE + 3, url);
+          y -= LH; }
+        y -= 4;
+      });
+      y -= 10;
+    }
+    // 2. Disputed issues (PD 10.6(a)): the CG paragraphs, then the country information.
+    ensure(LH * 5); mk(1, 'Disputed issues'); heading('Disputed issues', 14);
     let n = 0;
     groupedEntries(sec).forEach(g => {
       ensure(LH * 4);
       const head = g.issue ? 'Disputed issue: ' + g.issue : 'Disputed issue not stated';
-      if (marks) marks.push({ kind:'issue', label:head, pageIndex: out.getPageCount() - 1 });
-      for (const ln of wrapLines(head)){ ensure(LH); page.drawText(ln, { x:MARGIN, y, size:13, font:fontBold, color:INK }); y -= LH; }
-      y -= 4;
+      mk(2, head); heading(head, 13);
       g.entries.forEach(e => {
         ensure(LH * 3); n++;
-        const caseLine = [e.title, e.citation].map(s => String(s || '').trim()).filter(Boolean).join(' ');
-        if (marks) marks.push({ kind:'entry',
-          label: e.type === 'cg' ? (caseLine || ('Case ' + n)) : (e.title || firstUrl(e.source) || ('Background ' + n)),
-          pageIndex: out.getPageCount() - 1 });
-        page.drawText(san(n + '. ' + (e.type === 'cg' ? 'Country guidance case' : 'Country background information')),
+        mk(3, e.type === 'cg' ? (caseOf(e) || ('Case ' + n)) : (e.title || firstUrl(e.source) || ('Country information ' + n)));
+        page.drawText(san(n + '. ' + (e.type === 'cg' ? 'Country guidance' : 'Country information')),
           { x:MARGIN, y, size:SIZE, font:fontBold, color:INK }); y -= LH;
-        if (e.type === 'cg'){ field('Case', caseLine); field('Paragraph(s)', e.paras); field('Why it matters', e.why); field('Source', e.url, true); }
+        if (e.type === 'cg'){ field('Case', caseOf(e)); field('Paragraph(s)', e.paras); field('Why it matters', e.why); }
         else { field('Title', e.title); field('Extract', e.extract); field('Why it matters', e.why); field('Source', e.source, true); }
         ensure(10); page.drawLine({ start:{x:MARGIN,y:y+4}, end:{x:A4.w-MARGIN,y:y+4}, thickness:0.4, color:LINE }); y -= 14;
       });
     });
   }
-  // What the schedule still lacks against PD section 10, as plain sentences.
   function scheduleProblems(sec, pages){
     const ents = sec.entries || [], out = [];
     const noIssue = ents.filter(e => !String(e.issue || '').trim()).length;
@@ -19119,12 +19144,15 @@ activate(_tabKnown ? _bootInitial : 'case-details');
       d.set(PDFName.of('Dest'), dest(pageIdx));
       return { d, ref: ctx.register(d), ch: [] };
     };
-    const tops = [];
+    // Country Schedule › Country guidance cases › <case>…
+    //                  › Disputed issues › Disputed issue: <issue> › <case or title>…
+    const rootNode = mkNode(rootTitle, 0), stack = [rootNode];
     marks.forEach(m => {
       const node = mkNode(m.label, m.pageIndex);
-      if (m.kind === 'issue' || !tops.length) tops.push(node); else tops[tops.length - 1].ch.push(node);
+      stack.length = Math.min(stack.length, m.lvl);
+      stack[stack.length - 1].ch.push(node);
+      stack.push(node);
     });
-    const rootNode = mkNode(rootTitle, 0); rootNode.ch = tops;
     const wire = (nodes, parentRef) => {
       for (let i = 0; i < nodes.length; i++){
         const n = nodes[i];
