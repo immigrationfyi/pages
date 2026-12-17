@@ -3272,6 +3272,17 @@ section[data-tool="jr"] .btn-sec-defaults:hover{border-color:var(--accent);color
 .extract-log .log-ok{color:var(--success)}
 .extract-log .log-err{color:var(--error)}
 .extract-log .log-warn{color:var(--warning)}
+/* Debundle with several bundles (consolidating): a heading row per bundle, an
+   include tick per row, and a note under a row that duplicates another bundle's. */
+.extract-table td.inc{width:28px;text-align:center}
+.extract-table td input[type=checkbox]{width:auto;padding:0;border:0;background:transparent;accent-color:var(--accent);cursor:pointer}
+.extract-table tr.excluded td input[type=text],.extract-table tr.excluded td.mono{opacity:.5}
+.extract-table tr.extract-bundle-row td{background:var(--surface2);border-bottom:1px solid var(--border);padding:8px}
+.extract-table .extract-bundle-name{font-weight:700;color:var(--text)}
+.extract-table .extract-bundle-meta{color:var(--text-muted);font-size:0.92em;margin-left:8px}
+.extract-table tr.extract-bundle-row .remove{float:right}
+.extract-dup{margin-top:4px;font-size:0.86em;color:var(--warning)}
+.extract-dup.weak{color:var(--text-muted)}
 
 /* === Documents tab (inlined from evidence-documents.html) ============== */
 [data-tool="documents"]{
@@ -4627,6 +4638,7 @@ code,pre,kbd,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospa
  <p>The work. One section per index heading; drop documents in, sort them, rename their index entries, set the bundle title / Custom Header, and Compile. The matter type chosen in Case Details decides which section scheme and which default title apply.</p>
  <h3> Debundle</h3>
  <p>The reverse of building a bundle: drop a bundle PDF back in and Debundle reads its bookmark tree to give you its documents back, either loaded straight into the builder so you can fix one and rebundle, or saved as a ZIP (one PDF per document, or per index section). Loading into the builder replaces that tab: the bundle's sections and documents go in, and a bundle built here also brings its Case Details back. Good for un-binding a bundle a colleague sent, correcting a document, or pulling one back out. Works best on bundles built by this tool (they carry the section to document bookmark tree).</p>
+ <p>Drop two or more bundles at once to <strong>consolidate</strong> them, for example the Home Office bundle and the appellant's bundle into one appeal bundle. Sections with the same name are merged, the Case Details come from the first bundle that carries them, and a document that is in both bundles is flagged with the later copy unticked, so it goes in once.</p>
  <h3> Backup</h3>
  <p>Save every tab's state as a single <code>gmiau-bundle/1</code> JSON envelope, and restore it later. Home to the <strong>Clear client data</strong> danger-zone action too. Run Backup before Clear or Restore, because both wipe state.</p>
  <h3> Config</h3>
@@ -5279,6 +5291,13 @@ code,pre,kbd,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospa
  <option value="and">and (lower case)</option>
  </select>
  </label>
+ <label class="cd-field cd-field-wide" title="With more than one appellant: each name on its own line, or all on one line joined with &amp; (a long line wraps after an &amp;).">
+ <span>Several appellants on the cover</span>
+ <select id="cfg-party-layout">
+ <option value="lines">One name per line</option>
+ <option value="one">All on one line (A &amp; B)</option>
+ </select>
+ </label>
  <label class="cd-field cd-field-wide" title="Render the right-aligned party labels (Appellant / Respondent / Claimant / Defendant) in bold and/or underlined.">
  <span>Party label style</span>
  <span style="display:flex;align-items:center;gap:18px;cursor:pointer;text-transform:none;letter-spacing:0">
@@ -5372,7 +5391,7 @@ section[data-tool="appeal"]{
  <option value="ut">Upper Tribunal Composite Bundle</option>
  </select>
  </div>
- <div class="field"><label id="appeal-refLabel">Court Ref (FtTIAC)</label><input id="appeal-iAppeal" placeholder="PA-00000-2026" oninput="appeal_checkReady()"></div>
+ <div class="field"><label id="appeal-refLabel">Court Ref (FtTIAC)</label><input id="appeal-iAppeal" placeholder="PA-00000-2026" title="Several appeals: separate the references with commas; the cover prints them joined with &amp;" oninput="appeal_checkReady()"></div>
  <div class="field"><label>Appellant Name</label><input id="appeal-iAppellant" placeholder="Donald Trump" oninput="appeal_checkReady()"></div>
  <div class="field">
  <label>PDF Font</label>
@@ -5589,7 +5608,21 @@ section[data-tool="appeal"]{
     const drawCentre = (s,f,yy)   => drawText(s,f, (pageWidth - f.widthOfTextAtSize(s,fontSize))/2, yy);
     const drawRule   = (yy)       => page.drawLine({ start:{x:margin,y:yy}, end:{x:pageWidth-margin,y:yy}, thickness:.5, color });
 
-    drawRight(`${refPrefix} ${courtRef}`.trim(), fR, y); y -= LD*1.4;
+    {
+      // Several appeal references (RB 2026-12-17): "REF1, REF2" prints as
+      // "REF1 & REF2", like the appellants on one line.
+      const _refs = courtRef.split(/\s*(?:[,;&]|\band\b)\s*/i).map(r => r.trim()).filter(Boolean);
+      const _maxW = pageWidth - 2 * margin;
+      const _rows = [];
+      let _row = refPrefix;
+      _refs.forEach((r, i) => {
+        const next = i === 0 ? `${_row} ${r}` : `${_row} & ${r}`;
+        if (i > 0 && fR.widthOfTextAtSize(next, fontSize) > _maxW) { _rows.push(`${_row} &`); _row = r; }
+        else _row = next;
+      });
+      _rows.push(_row.trim());
+      _rows.forEach((r, i) => { drawRight(r, fR, y); y -= (i === _rows.length - 1 ? LD*1.4 : LD); });
+    }
     drawText(titles[0], fB, margin, y);                  y -= LD;
     if (titles[1]) { drawText(titles[1], fB, margin, y); y -= LD; }
     if (extraLine) {
@@ -5610,11 +5643,24 @@ section[data-tool="appeal"]{
       const s = words.length > 1 ? words[words.length-1].charAt(0) : '';
       return (f + s).toUpperCase();
     };
-    for (let i = 0; i < partyList.length; i++) {
-      const label = numberParties
-        ? `${_initialsOf(partyList[i])} (A${i+1})`
-        : (anonymityRequested ? _initialsOf(partyList[i]) : partyList[i].toUpperCase());
-      drawCentre(label, fB, y); y -= LD;
+    const _partyLabels = partyList.map((p, i) => numberParties
+      ? `${_initialsOf(p)} (A${i+1})`
+      : (anonymityRequested ? _initialsOf(p) : p.toUpperCase()));
+    if (opts.partyLayout === 'one' && _partyLabels.length > 1) {
+      // All on one line, "A & B" (RB 2026-12-17); a line too wide for the
+      // page breaks after an "&", never inside a name.
+      const _maxW = pageWidth - 2 * margin;
+      let _line = '';
+      for (const l of _partyLabels) {
+        const next = _line ? `${_line} & ${l}` : l;
+        if (_line && fB.widthOfTextAtSize(next, fontSize) > _maxW) {
+          drawCentre(`${_line} &`, fB, y); y -= LD;
+          _line = l;
+        } else _line = next;
+      }
+      drawCentre(_line, fB, y); y -= LD;
+    } else {
+      for (const l of _partyLabels) { drawCentre(l, fB, y); y -= LD; }
     }
     if (anonymityRequested) {
       // 10 pt: visually subordinate to the parties block above.
@@ -5626,7 +5672,7 @@ section[data-tool="appeal"]{
       });
       y -= LD;
     }
-    drawRightLabel(appLabel, y);                          y -= LD*1.6;
+    drawRightLabel((partyList.filter(Boolean).length > 1 && appLabel === DEFAULTS.appellantLabel) ? 'Appellants' : appLabel, y);                          y -= LD*1.6;
     drawCentre(partyConjunction, fR, y);                 y -= LD*2.6;   // extra blank line above respondent for balance
     drawCentre(respondent, fB, y);                       y -= LD;
     drawRightLabel(respLabel, y);                         y -= LD*1.8;
@@ -6662,6 +6708,7 @@ async function buildCoverPages(pdfDoc,appealNo,appellant,indexSections){
     indexTitle:         _appealIndexTitle,
     customMasthead:     _opts.customMasthead || null,
     partyConjunction:   _opts.partyConjunction || 'AND',
+    partyLayout:   _opts.partyLayout || 'lines',
   }));
 
   const NC=22;
@@ -7243,7 +7290,7 @@ async function buildBundle(){
     const a=document.createElement('a');
     const _slug = (typeof window !== 'undefined' && typeof window.gmiauTitleToFilenameSlug === 'function')
       ? window.gmiauTitleToFilenameSlug(_activeTitle) : 'Bundle';
-    a.href=url; a.download=`${_slug}-${appealNo.replace(/\//g,'-')}.pdf`;
+    a.href=url; a.download=`${_slug}-${appealNo.replace(/\//g,'-').replace(/\s*(?:[,;&]|\band\b)\s*/gi,'+')}.pdf`;
     document.body.appendChild(a);a.click();document.body.removeChild(a);
     setTimeout(()=>URL.revokeObjectURL(url),15000);
     // Index-only copy beside it, when ticked (Case Details → Extra files).
@@ -7262,7 +7309,7 @@ async function buildBundle(){
         (typeof window.ifyiCaseDetailsSnapshot==='function')?{caseDetails:window.ifyiCaseDetailsSnapshot()}:{});
       const _bkPdfs=new Map();
       for(const _d of docs){ if(!_d._synthetic && _d.file) _bkPdfs.set(_d.file.name,_d.file); }
-      await GmiauBundleIO.downloadBundleFile(_bkSession, _bkPdfs, `${_slug}-${appealNo.replace(/\//g,'-')} backup`);
+      await GmiauBundleIO.downloadBundleFile(_bkSession, _bkPdfs, `${_slug}-${appealNo.replace(/\//g,'-').replace(/\s*(?:[,;&]|\band\b)\s*/gi,'+')} backup`);
       setStatus(`✓  Bundle ready: ${docOrder.length} documents, ${finalDoc.getPageCount()} pages (+ JSON backup)`,'ok');
     }catch(_e){ console.warn('auto JSON backup failed', _e); }
 
@@ -7903,7 +7950,21 @@ section[data-tool="application"] .dyi-note{font-size:.7rem;color:var(--muted)}
     const drawCentre = (s,f,yy)   => drawText(s,f, (pageWidth - f.widthOfTextAtSize(s,fontSize))/2, yy);
     const drawRule   = (yy)       => page.drawLine({ start:{x:margin,y:yy}, end:{x:pageWidth-margin,y:yy}, thickness:.5, color });
 
-    drawRight(`${refPrefix} ${courtRef}`.trim(), fR, y); y -= LD*1.4;
+    {
+      // Several appeal references (RB 2026-12-17): "REF1, REF2" prints as
+      // "REF1 & REF2", like the appellants on one line.
+      const _refs = courtRef.split(/\s*(?:[,;&]|\band\b)\s*/i).map(r => r.trim()).filter(Boolean);
+      const _maxW = pageWidth - 2 * margin;
+      const _rows = [];
+      let _row = refPrefix;
+      _refs.forEach((r, i) => {
+        const next = i === 0 ? `${_row} ${r}` : `${_row} & ${r}`;
+        if (i > 0 && fR.widthOfTextAtSize(next, fontSize) > _maxW) { _rows.push(`${_row} &`); _row = r; }
+        else _row = next;
+      });
+      _rows.push(_row.trim());
+      _rows.forEach((r, i) => { drawRight(r, fR, y); y -= (i === _rows.length - 1 ? LD*1.4 : LD); });
+    }
     drawText(titles[0], fB, margin, y);                  y -= LD;
     if (titles[1]) { drawText(titles[1], fB, margin, y); y -= LD; }
     if (extraLine) {
@@ -7920,11 +7981,24 @@ section[data-tool="application"] .dyi-note{font-size:.7rem;color:var(--muted)}
       const s = words.length > 1 ? words[words.length-1].charAt(0) : '';
       return (f + s).toUpperCase();
     };
-    for (let i = 0; i < partyList.length; i++) {
-      const label = numberParties
-        ? `${_initialsOf(partyList[i])} (A${i+1})`
-        : (anonymityRequested ? _initialsOf(partyList[i]) : partyList[i].toUpperCase());
-      drawCentre(label, fB, y); y -= LD;
+    const _partyLabels = partyList.map((p, i) => numberParties
+      ? `${_initialsOf(p)} (A${i+1})`
+      : (anonymityRequested ? _initialsOf(p) : p.toUpperCase()));
+    if (opts.partyLayout === 'one' && _partyLabels.length > 1) {
+      // All on one line, "A & B" (RB 2026-12-17); a line too wide for the
+      // page breaks after an "&", never inside a name.
+      const _maxW = pageWidth - 2 * margin;
+      let _line = '';
+      for (const l of _partyLabels) {
+        const next = _line ? `${_line} & ${l}` : l;
+        if (_line && fB.widthOfTextAtSize(next, fontSize) > _maxW) {
+          drawCentre(`${_line} &`, fB, y); y -= LD;
+          _line = l;
+        } else _line = next;
+      }
+      drawCentre(_line, fB, y); y -= LD;
+    } else {
+      for (const l of _partyLabels) { drawCentre(l, fB, y); y -= LD; }
     }
     if (anonymityRequested) {
       const sz = 10;
@@ -7935,7 +8009,7 @@ section[data-tool="application"] .dyi-note{font-size:.7rem;color:var(--muted)}
       });
       y -= LD;
     }
-    drawRightLabel(appLabel, y);                          y -= LD*1.6;
+    drawRightLabel((partyList.filter(Boolean).length > 1 && appLabel === DEFAULTS.appellantLabel) ? 'Appellants' : appLabel, y);                          y -= LD*1.6;
     drawCentre(partyConjunction, fR, y);                 y -= LD*2.6;
     drawCentre(respondent, fB, y);                       y -= LD;
     drawRightLabel(respLabel, y);                         y -= LD*1.8;
@@ -9068,6 +9142,7 @@ async function buildCoverPages(pdfDoc,appealNo,appellant,indexSections){
       indexTitle: String(appTypeLabel || 'INDEX TO DOCUMENTS').toUpperCase().trim(),
       customMasthead: _opts.customMasthead || null,
       partyConjunction: _opts.partyConjunction || 'AND',
+      partyLayout: _opts.partyLayout || 'lines',
     }));
   } else if (_opts.customMasthead && _opts.customMasthead.enabled) {
     // Custom masthead override: court-style block (consistent with the
@@ -9997,7 +10072,7 @@ async function buildBundle(){
     const a=document.createElement('a');
     const _slug = (typeof window !== 'undefined' && typeof window.gmiauTitleToFilenameSlug === 'function')
       ? window.gmiauTitleToFilenameSlug(_activeTitle) : 'Bundle';
-    a.href=url; a.download=`${_slug}-${appealNo.replace(/\//g,'-')}.pdf`;
+    a.href=url; a.download=`${_slug}-${appealNo.replace(/\//g,'-').replace(/\s*(?:[,;&]|\band\b)\s*/gi,'+')}.pdf`;
     document.body.appendChild(a);a.click();document.body.removeChild(a);
     setTimeout(()=>URL.revokeObjectURL(url),15000);
     // Index-only copy beside it, when ticked (Case Details → Extra files).
@@ -10016,7 +10091,7 @@ async function buildBundle(){
         (typeof window.ifyiCaseDetailsSnapshot==='function')?{caseDetails:window.ifyiCaseDetailsSnapshot()}:{});
       const _bkPdfs=new Map();
       for(const _d of docs){ if(!_d._synthetic && _d.file) _bkPdfs.set(_d.file.name,_d.file); }
-      await GmiauBundleIO.downloadBundleFile(_bkSession, _bkPdfs, `${_slug}-${appealNo.replace(/\//g,'-')} backup`);
+      await GmiauBundleIO.downloadBundleFile(_bkSession, _bkPdfs, `${_slug}-${appealNo.replace(/\//g,'-').replace(/\s*(?:[,;&]|\band\b)\s*/gi,'+')} backup`);
       setStatus(`✓  Bundle ready: ${docOrder.length} documents, ${finalDoc.getPageCount()} pages (+ JSON backup)`,'ok');
     }catch(_e){ console.warn('auto JSON backup failed', _e); }
 
@@ -12310,7 +12385,7 @@ async function buildBundle(){
     const _slug = (typeof window !== 'undefined' && typeof window.gmiauTitleToFilenameSlug === 'function')
       ? window.gmiauTitleToFilenameSlug(_activeTitle) : 'Bundle';
     a.href=url; a.download=appealNo
-      ? `${_slug}-${appealNo.replace(/\//g,'-')}.pdf`
+      ? `${_slug}-${appealNo.replace(/\//g,'-').replace(/\s*(?:[,;&]|\band\b)\s*/gi,'+')}.pdf`
       : `${_slug}.pdf`;
     document.body.appendChild(a);a.click();document.body.removeChild(a);
     setTimeout(()=>URL.revokeObjectURL(url),15000);
@@ -12866,7 +12941,21 @@ section[data-tool="custom"] .gh-sort:focus{outline:none;border-color:var(--accen
     const drawCentre = (s,f,yy)   => drawText(s,f, (pageWidth - f.widthOfTextAtSize(s,fontSize))/2, yy);
     const drawRule   = (yy)       => page.drawLine({ start:{x:margin,y:yy}, end:{x:pageWidth-margin,y:yy}, thickness:.5, color });
 
-    drawRight(`${refPrefix} ${courtRef}`.trim(), fR, y); y -= LD*1.4;
+    {
+      // Several appeal references (RB 2026-12-17): "REF1, REF2" prints as
+      // "REF1 & REF2", like the appellants on one line.
+      const _refs = courtRef.split(/\s*(?:[,;&]|\band\b)\s*/i).map(r => r.trim()).filter(Boolean);
+      const _maxW = pageWidth - 2 * margin;
+      const _rows = [];
+      let _row = refPrefix;
+      _refs.forEach((r, i) => {
+        const next = i === 0 ? `${_row} ${r}` : `${_row} & ${r}`;
+        if (i > 0 && fR.widthOfTextAtSize(next, fontSize) > _maxW) { _rows.push(`${_row} &`); _row = r; }
+        else _row = next;
+      });
+      _rows.push(_row.trim());
+      _rows.forEach((r, i) => { drawRight(r, fR, y); y -= (i === _rows.length - 1 ? LD*1.4 : LD); });
+    }
     drawText(titles[0], fB, margin, y);                  y -= LD;
     if (titles[1]) { drawText(titles[1], fB, margin, y); y -= LD; }
     if (extraLine) {
@@ -12887,11 +12976,24 @@ section[data-tool="custom"] .gh-sort:focus{outline:none;border-color:var(--accen
       const s = words.length > 1 ? words[words.length-1].charAt(0) : '';
       return (f + s).toUpperCase();
     };
-    for (let i = 0; i < partyList.length; i++) {
-      const label = numberParties
-        ? `${_initialsOf(partyList[i])} (A${i+1})`
-        : (anonymityRequested ? _initialsOf(partyList[i]) : partyList[i].toUpperCase());
-      drawCentre(label, fB, y); y -= LD;
+    const _partyLabels = partyList.map((p, i) => numberParties
+      ? `${_initialsOf(p)} (A${i+1})`
+      : (anonymityRequested ? _initialsOf(p) : p.toUpperCase()));
+    if (opts.partyLayout === 'one' && _partyLabels.length > 1) {
+      // All on one line, "A & B" (RB 2026-12-17); a line too wide for the
+      // page breaks after an "&", never inside a name.
+      const _maxW = pageWidth - 2 * margin;
+      let _line = '';
+      for (const l of _partyLabels) {
+        const next = _line ? `${_line} & ${l}` : l;
+        if (_line && fB.widthOfTextAtSize(next, fontSize) > _maxW) {
+          drawCentre(`${_line} &`, fB, y); y -= LD;
+          _line = l;
+        } else _line = next;
+      }
+      drawCentre(_line, fB, y); y -= LD;
+    } else {
+      for (const l of _partyLabels) { drawCentre(l, fB, y); y -= LD; }
     }
     if (anonymityRequested) {
       // 10 pt: visually subordinate to the parties block above.
@@ -12903,7 +13005,7 @@ section[data-tool="custom"] .gh-sort:focus{outline:none;border-color:var(--accen
       });
       y -= LD;
     }
-    drawRightLabel(appLabel, y);                          y -= LD*1.6;
+    drawRightLabel((partyList.filter(Boolean).length > 1 && appLabel === DEFAULTS.appellantLabel) ? 'Appellants' : appLabel, y);                          y -= LD*1.6;
     drawCentre(partyConjunction, fR, y);                 y -= LD*2.6;   // extra blank line above respondent for balance
     drawCentre(respondent, fB, y);                       y -= LD;
     drawRightLabel(respLabel, y);                         y -= LD*1.8;
@@ -13838,6 +13940,7 @@ async function buildCoverPages(pdfDoc,appealNo,appellant,indexSections){
     indexTitle:         (_opts.bundleTitle || '').trim() || undefined,
     customMasthead:     _opts.customMasthead || null,
     partyConjunction:   _opts.partyConjunction || 'AND',
+    partyLayout:   _opts.partyLayout || 'lines',
   }));
 
   const NC=22;
@@ -14394,7 +14497,7 @@ async function buildBundle(){
     const a=document.createElement('a');
     const _slug = (typeof window !== 'undefined' && typeof window.gmiauTitleToFilenameSlug === 'function')
       ? window.gmiauTitleToFilenameSlug(_activeTitle) : 'Bundle';
-    a.href=url; a.download=`${_slug}-${appealNo.replace(/\//g,'-')}.pdf`;
+    a.href=url; a.download=`${_slug}-${appealNo.replace(/\//g,'-').replace(/\s*(?:[,;&]|\band\b)\s*/gi,'+')}.pdf`;
     document.body.appendChild(a);a.click();document.body.removeChild(a);
     setTimeout(()=>URL.revokeObjectURL(url),15000);
     // Index-only copy beside it, when ticked (Case Details → Extra files).
@@ -14774,6 +14877,9 @@ const IFYI_CONFIG_DEFAULTS = {
   // 'AND' = tribunal house style ("Appellant AND Respondent").
   // 'v'   = court house style ("Smith v SSHD"). User picks per house preference.
   partyConjunction: 'AND',
+  // Several appellants on the cover: 'lines' = one name per line,
+  // 'one' = "A & B" on one line (RB 2026-12-17).
+  partyLayout: 'lines',
   // Per-bundle-type tramline titles: keys match BUNDLE_TITLE_DEFAULTS.
   // Empty string means "fall back to the default".
   bundleTitles: { ...BUNDLE_TITLE_DEFAULTS },
@@ -15614,6 +15720,8 @@ function _populateConfigPane(){
   if (rulEl)    rulEl.value      = (ifyiConfig.indexTableRules === 'horizontal' || ifyiConfig.indexTableRules === 'outline') ? ifyiConfig.indexTableRules : 'grid';
   const pcEl = $('cfg-party-conjunction');
   if (pcEl)     pcEl.value       = (ifyiConfig.partyConjunction === 'v' || ifyiConfig.partyConjunction === 'and') ? ifyiConfig.partyConjunction : 'AND';
+  const plyEl = $('cfg-party-layout');
+  if (plyEl)    plyEl.value      = ifyiConfig.partyLayout === 'one' ? 'one' : 'lines';
   const plbEl = $('cfg-party-label-bold');
   const pluEl = $('cfg-party-label-underline');
   const _pls  = (ifyiConfig.partyLabelStyle && typeof ifyiConfig.partyLabelStyle === 'object') ? ifyiConfig.partyLabelStyle : {};
@@ -15729,6 +15837,13 @@ function _initConfigPane(){
   if (pcEl){
     pcEl.addEventListener('change', () => {
       ifyiConfig.partyConjunction = (pcEl.value === 'v' || pcEl.value === 'and') ? pcEl.value : 'AND';
+      saveConfig();
+    });
+  }
+  const plyEl = $('cfg-party-layout');
+  if (plyEl){
+    plyEl.addEventListener('change', () => {
+      ifyiConfig.partyLayout = plyEl.value === 'one' ? 'one' : 'lines';
       saveConfig();
     });
   }
@@ -16297,6 +16412,7 @@ window.ifyiBundleOptions = function(){
     lockOwnerPassword:   shared.lockOwnerPassword || '',
     // Caseworker preference (AND vs v) flowing from Config tab.
     partyConjunction:    _COERCE_CONJ((typeof window !== 'undefined' && window.ifyiConfig) ? window.ifyiConfig.partyConjunction : 'AND'),
+    partyLayout:         (typeof window !== 'undefined' && window.ifyiConfig && window.ifyiConfig.partyLayout === 'one') ? 'one' : 'lines',
     // Cosmetic style for right-aligned party labels (Appellant / Respondent /
     // Claimant / Defendant). Read at every masthead render.
     partyLabelStyle: {
@@ -18132,11 +18248,19 @@ const extractPaneEl = document.getElementById('extract-pane');
 // index section, with that section's exhibits concatenated). Bundles built
 // by the Bundle Builder have a section→document tree, so both levels are
 // available; external bundles fall back to whatever depth the outline has.
+// Several bundles can be dropped at once (RB 2026-12-17): two appeal bundles go
+// in, and their documents come out as one consolidated set. Each bundle keeps
+// its own bytes and bookmark tree; the table rows say which bundle they came
+// from, and whether they are ticked (unticked rows are left out everywhere).
+//   bundles: [{ file, bytes, pageCount, sections, documents, pageWords }]
+//   entries: [{ bundle, title, pageStart, pageEnd, include, autoOff, fresh, dup }]
+// pageWords (one Set of words per page, read with pdf.js) is only filled in
+// once a second bundle arrives, for the duplicate check.
 const extractState = {
-  pdfBytes:null, pdfFile:null, pageCount:0,
-  sections:[], documents:[],
+  bundles:[],
   granularity:'document',
   entries:[],
+  dupStatus:'',
 };
 function _extractCleanTitle(t){
   return String(t == null ? '' : t)
@@ -18255,81 +18379,224 @@ function _extractParseOutlines(doc){
     documents: withRanges(docNodes),
   };
 }
-function _extractApplyGranularity(){
-  const src = extractState.granularity === 'section'
-    ? extractState.sections
-    : extractState.documents;
-  // Deep-copy so in-table title edits don't pollute the cached tree;
-  // toggling granularity discards edits, which is the intended behaviour.
-  extractState.entries = src.map(e => ({
-    title: e.title, pageStart: e.pageStart, pageEnd: e.pageEnd,
+function _extractEntriesFor(b){
+  const src = extractState.granularity === 'section' ? b.sections : b.documents;
+  return src.map(e => ({
+    bundle: b, title: e.title, pageStart: e.pageStart, pageEnd: e.pageEnd,
+    include: true, autoOff: false, fresh: true, dup: null,
   }));
 }
-async function _extractLoadPdf(file){
-  if (!file) return;
-  if (!/\.pdf$/i.test(file.name) && !file.type.includes('pdf')){
-    alert('Not a PDF.'); return;
+function _extractApplyGranularity(){
+  // Rebuilt from each bundle's cached tree, so in-table title edits and ticks
+  // are discarded on a granularity toggle, which is the intended behaviour.
+  extractState.entries = [];
+  for (const b of extractState.bundles) extractState.entries.push(..._extractEntriesFor(b));
+  _extractMarkDuplicates();
+}
+// ── Duplicates across bundles ──────────────────────────────────────────────
+// Two appeal bundles usually share documents (the refusal decision is in the
+// Home Office bundle AND the appellant's). The page stamps differ between the
+// two bundles, so the bytes never match; the text does. Each document's words
+// (3+ letters, no digits, so page numbers and bundle references drop out) are
+// compared as a set: same page count and 90% of the words in common is a
+// duplicate, and the later copy is unticked. A scan with no text layer can
+// only be matched on its title and page count: that is flagged but stays
+// ticked, because it is a guess. Only documents in DIFFERENT bundles are
+// compared; a document twice in one bundle was put there on purpose.
+const EXTRACT_DUP_MIN_WORDS = 30;
+const EXTRACT_DUP_SIMILARITY = 0.9;
+async function _extractReadPageWords(b){
+  if (b.pageWords) return;
+  const pw = [];
+  if (typeof pdfjsLib !== 'undefined'){
+    try {
+      const jp = await pdfjsLib.getDocument({ data: b.bytes.slice(0) }).promise;
+      for (let i = 1; i <= jp.numPages; i++){
+        const words = new Set();
+        try {
+          const tc = await (await jp.getPage(i)).getTextContent();
+          for (const it of tc.items){
+            const m = String(it.str || '').toLowerCase().match(/[a-z]{3,}/g);
+            if (m) for (const w of m) words.add(w);
+          }
+        } catch(e){ /* per-page best-effort */ }
+        pw.push(words);
+      }
+    } catch(e){ console.warn('Debundle: could not read text for the duplicate check', e); }
   }
-  const buf = await file.arrayBuffer();
-  const bytes = new Uint8Array(buf);
-  try {
-    const doc = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true });
-    extractState.pdfBytes = bytes;
-    extractState.pdfFile = file;
-    extractState.pageCount = doc.getPageCount();
-    const tree = _extractParseOutlines(doc);
-    extractState.sections = tree.sections;
-    extractState.documents = tree.documents;
-    // Default to per-document: that's the round-trip with the build flow,
-    // and the sensible default when a colleague has sent a finished bundle.
-    extractState.granularity = 'document';
-    _extractApplyGranularity();
-    renderExtractPane();
-  } catch(err){
-    console.warn('Extract: failed to parse PDF', err);
-    alert('Could not read that PDF: ' + (err.message || err));
+  b.pageWords = pw;
+}
+function _extractWordsOf(e){
+  const pw = e.bundle.pageWords || [];
+  const out = new Set();
+  for (let p = e.pageStart; p <= e.pageEnd; p++) if (pw[p]) pw[p].forEach(w => out.add(w));
+  return out;
+}
+function _extractSimilarity(a, b){
+  if (!a.size || !b.size) return 0;
+  let common = 0;
+  const [small, big] = a.size <= b.size ? [a, b] : [b, a];
+  small.forEach(w => { if (big.has(w)) common++; });
+  return common / (a.size + b.size - common);
+}
+function _extractTitleKey(t){
+  return _extractCleanTitle(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+// Mark every entry's dup from scratch. Only rows that are new since the last
+// full check get unticked automatically, so a row ticked back in by hand stays
+// ticked; a row unticked automatically comes back when its twin goes away.
+function _extractMarkDuplicates(){
+  const s = extractState;
+  const ready = s.bundles.length > 1 && s.bundles.every(b => b.pageWords);
+  const seen = [];
+  for (const e of s.entries){
+    e.dup = null;
+    if (s.bundles.length > 1){
+      const pages = e.pageEnd - e.pageStart + 1;
+      const words = ready ? _extractWordsOf(e) : new Set();
+      const key = _extractTitleKey(e.title);
+      for (const o of seen){
+        if (o.e.bundle === e.bundle || o.pages !== pages) continue;
+        if (words.size >= EXTRACT_DUP_MIN_WORDS && o.words.size >= EXTRACT_DUP_MIN_WORDS){
+          if (_extractSimilarity(words, o.words) >= EXTRACT_DUP_SIMILARITY){ e.dup = { of: o.e, strong: true }; break; }
+        } else if (ready && key && key === o.key){
+          e.dup = { of: o.e, strong: false };
+          break;
+        }
+      }
+      seen.push({ e, words, pages, key });
+    }
+    if (e.dup && e.dup.strong){
+      if (e.fresh && ready){ e.include = false; e.autoOff = true; }
+    } else if (e.autoOff){
+      e.include = true; e.autoOff = false;
+    }
   }
+  if (ready || s.bundles.length < 2) for (const e of s.entries) e.fresh = false;
+}
+let _extractDupRun = 0;
+async function _extractCheckDuplicates(){
+  const s = extractState;
+  const run = ++_extractDupRun;
+  s.dupStatus = 'checking';
+  renderExtractPane();
+  for (const b of s.bundles.slice()) await _extractReadPageWords(b);
+  if (run !== _extractDupRun) return;
+  _extractMarkDuplicates();
+  s.dupStatus = '';
+  renderExtractPane();
+}
+// Add one or more bundles. Dropping a second bundle ADDS it (to consolidate);
+// Reset or the ✕ on a bundle's row takes bundles away.
+async function _extractAddFiles(list){
+  const s = extractState;
+  const files = Array.from(list || []).filter(f => /\.pdf$/i.test(f.name) || (f.type || '').includes('pdf'));
+  if (!files.length){ alert('Not a PDF.'); return; }
+  // Default to per-document: that's the round-trip with the build flow,
+  // and the sensible default when a colleague has sent a finished bundle.
+  if (!s.bundles.length) s.granularity = 'document';
+  for (const file of files){
+    if (s.bundles.some(b => b.file.name === file.name && b.file.size === file.size)){
+      alert(`${file.name} is already loaded.`);
+      continue;
+    }
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const doc = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true });
+      const tree = _extractParseOutlines(doc);
+      const b = { file, bytes, pageCount: doc.getPageCount(),
+                  sections: tree.sections, documents: tree.documents, pageWords: null };
+      s.bundles.push(b);
+      s.entries.push(..._extractEntriesFor(b));
+    } catch(err){
+      console.warn('Extract: failed to parse PDF', err);
+      alert(`Could not read ${file.name}: ` + (err.message || err));
+    }
+  }
+  _extractMarkDuplicates();
+  renderExtractPane();
+  if (s.bundles.length > 1) await _extractCheckDuplicates();
+}
+function _extractRemoveBundle(bi){
+  const s = extractState;
+  const b = s.bundles[bi];
+  if (!b) return;
+  s.bundles.splice(bi, 1);
+  s.entries = s.entries.filter(e => e.bundle !== b);
+  _extractDupRun++;          // a check still running is for the old set
+  s.dupStatus = '';
+  _extractMarkDuplicates();
+  renderExtractPane();
+  if (s.bundles.length > 1 && !s.bundles.every(x => x.pageWords)) _extractCheckDuplicates();
 }
 function renderExtractPane(){
   if (!extractPaneEl) return;
   const s = extractState;
-  const hasPdf = !!s.pdfBytes;
-  const n = s.entries.length;
-  const nSec = s.sections.length;
-  const nDoc = s.documents.length;
-  // "By section" only makes sense when section ≠ document (i.e. the bundle
+  const nB = s.bundles.length;
+  const hasPdf = nB > 0;
+  const multi = nB > 1;
+  const pl = k => (k === 1 ? '' : 's');
+  const n = s.entries.filter(e => e.include).length;
+  const nSec = s.bundles.reduce((t, b) => t + b.sections.length, 0);
+  const nDoc = s.bundles.reduce((t, b) => t + b.documents.length, 0);
+  const totalPages = s.bundles.reduce((t, b) => t + b.pageCount, 0);
+  const nDupOff = s.entries.filter(e => e.dup && e.dup.strong && !e.include).length;
+  // "By section" only makes sense when section ≠ document (i.e. a bundle
   // actually has a section→doc tree). Hide the toggle on flat outlines.
-  const showToggle = hasPdf && nSec > 0 && nDoc > nSec;
+  const showToggle = s.bundles.some(b => b.sections.length > 0 && b.documents.length > b.sections.length);
   const noun = s.granularity === 'section' ? 'section' : 'exhibit';
-  const dropText = hasPdf
-    ? `${s.pdfFile.name}, ${s.pageCount} page${s.pageCount === 1 ? '' : 's'}`
-    : 'Click or drop a case-bundle PDF here';
+  const dropText = !hasPdf
+    ? 'Click or drop a case-bundle PDF here, or two or more bundles to consolidate them'
+    : multi
+      ? `${nB} bundles, ${totalPages} pages: click or drop another bundle to add it`
+      : `${s.bundles[0].file.name}, ${totalPages} page${pl(totalPages)}: drop another bundle to consolidate the two`;
   const dropCls = hasPdf ? 'extract-drop loaded' : 'extract-drop';
   let preview = '';
   if (hasPdf){
     if (nSec === 0 && nDoc === 0){
       preview = `<div class="extract-empty">
-        No bookmarks found in this PDF.<br>
+        No bookmarks found in ${multi ? 'these PDFs' : 'this PDF'}.<br>
         The Extract tab relies on bundles built by the Bundle Builder (sections and exhibits as bookmarks). External bundles may not have the same structure.
       </div>`;
     } else {
-      const rows = s.entries.map((e, i) => {
-        const invalid = e.pageStart > e.pageEnd || e.pageStart < 0 || e.pageEnd >= s.pageCount;
-        const pageRange = `${e.pageStart + 1}–${e.pageEnd + 1}`;
-        return `<tr class="${invalid ? 'invalid' : ''}">
-          <td><input type="text" data-extract-i="${i}" value="${_extractEscHtml(e.title)}"></td>
-          <td class="mono">${pageRange}${invalid ? ' ⚠' : ''}</td>
-          <td><button class="remove" data-extract-remove="${i}" title="Remove">✕</button></td>
-        </tr>`;
-      }).join('');
+      const rows = [];
+      s.bundles.forEach((b, bi) => {
+        if (multi){
+          const none = (b.sections.length + b.documents.length) === 0;
+          rows.push(`<tr class="extract-bundle-row"><td colspan="4">
+            <span class="extract-bundle-name">${bi + 1}. ${_extractEscHtml(b.file.name)}</span>
+            <span class="extract-bundle-meta">${b.pageCount} page${pl(b.pageCount)}${none ? ', no bookmarks, so nothing to extract' : ''}</span>
+            <button class="remove" data-extract-remove-bundle="${bi}" title="Remove this bundle">✕</button>
+          </td></tr>`);
+        }
+        s.entries.forEach((e, i) => {
+          if (e.bundle !== b) return;
+          const invalid = e.pageStart > e.pageEnd || e.pageStart < 0 || e.pageEnd >= b.pageCount;
+          const pageRange = `${e.pageStart + 1}–${e.pageEnd + 1}`;
+          let dupNote = '';
+          if (e.dup){
+            const twin = `“${_extractEscHtml(e.dup.of.title)}” in ${_extractEscHtml(e.dup.of.bundle.file.name)}`;
+            dupNote = e.dup.strong
+              ? `<div class="extract-dup">Duplicate of ${twin}${e.include ? '' : ', so left out (tick to keep it)'}</div>`
+              : `<div class="extract-dup weak">Possibly the same as ${twin}: same title and length, but there is no text to compare</div>`;
+          }
+          rows.push(`<tr class="${invalid ? 'invalid' : ''}${e.include ? '' : ' excluded'}">
+            <td class="inc"><input type="checkbox" data-extract-inc="${i}" ${e.include ? 'checked' : ''} title="Include this ${noun}"></td>
+            <td><input type="text" data-extract-i="${i}" value="${_extractEscHtml(e.title)}">${dupNote}</td>
+            <td class="mono">${pageRange}${invalid ? ' ⚠' : ''}</td>
+            <td><button class="remove" data-extract-remove="${i}" title="Remove">✕</button></td>
+          </tr>`);
+        });
+      });
       preview = `
         <table class="extract-table">
           <thead><tr>
+            <th style="width:28px"></th>
             <th>Filename (without .pdf)</th>
             <th style="width:110px">Pages</th>
             <th style="width:30px"></th>
           </tr></thead>
-          <tbody>${rows}</tbody>
+          <tbody>${rows.join('')}</tbody>
         </table>`;
     }
   }
@@ -18339,21 +18606,30 @@ function renderExtractPane(){
       <label><input type="radio" name="extract-gran" value="document" ${s.granularity==='document'?'checked':''}> By document <span class="extract-gran-count">(${nDoc})</span></label>
       <label><input type="radio" name="extract-gran" value="section" ${s.granularity==='section'?'checked':''}> By section <span class="extract-gran-count">(${nSec})</span></label>
     </div>` : '';
+  let count = '';
+  if (hasPdf){
+    count = `${n} ${noun}${pl(n)} ready${multi ? ` from ${nB} bundles` : ''}`;
+    if (s.dupStatus === 'checking') count += ', checking for duplicates…';
+    else if (nDupOff) count += `, ${nDupOff} duplicate${pl(nDupOff)} left out`;
+  }
   extractPaneEl.innerHTML = `
     <h2>Debundle</h2>
     <div class="extract-intro">
-      Drops a case-bundle PDF, reads its bookmark tree, and gives its documents back to you, loaded straight into the builder to fix and rebundle, or saved as a ZIP. Choose <strong>By document</strong> for one PDF per exhibit (the round-trip of the build flow) or <strong>By section</strong> for one flat PDF per index section. Bookmark titles become the names, so <code>RB-001 - Links</code> becomes <code>RB-001 Links</code>. Edit any title in the table first, or remove a row you do not want back: the builder follows the table. Loading into the builder <strong>replaces</strong> the bundle tab it belongs to: the bundle's own sections and documents go in, whatever was there goes out, and a bundle built here brings its Case Details back with it.
+      Drops a case-bundle PDF, reads its bookmark tree, and gives its documents back to you, loaded straight into the builder to fix and rebundle, or saved as a ZIP. Choose <strong>By document</strong> for one PDF per exhibit (the round-trip of the build flow) or <strong>By section</strong> for one flat PDF per index section. Bookmark titles become the names, so <code>RB-001 - Links</code> becomes <code>RB-001 Links</code>. Edit any title in the table first, or untick or remove a row you do not want back: the builder follows the table. Loading into the builder <strong>replaces</strong> the bundle tab it belongs to: the bundle's own sections and documents go in, whatever was there goes out, and a bundle built here brings its Case Details back with it.
+    </div>
+    <div class="extract-intro">
+      <strong>Consolidating:</strong> drop two or more bundles (for example the Home Office bundle and the appellant's bundle) and they load into the builder as one. Sections with the same name are merged, each bundle's documents in turn; the Case Details come from the first bundle that carries them. A document that is in both bundles is flagged and the later copy is unticked, so it goes in once: tick it to keep both.
     </div>
     <label class="${dropCls}" id="extract-drop">
-      <input type="file" id="extract-file-input" accept="application/pdf">
+      <input type="file" id="extract-file-input" accept="application/pdf" multiple>
       <div id="extract-drop-label">${_extractEscHtml(dropText)}</div>
     </label>
     ${granularityRow}
     <div class="extract-actions">
-      <button class="primary" id="extract-btn-tobuilder" ${!hasPdf || n === 0 ? 'disabled' : ''} title="Split this bundle into its documents and load them into the builder so you can fix them and rebundle, with no ZIP round-trip. Replaces that tab's sections and documents, and restores the case details a bundle built here carries.">↻ Load ${n || ''} ${noun}${n === 1 ? '' : 's'} into builder</button>
-      <button id="extract-btn-run" ${!hasPdf || n === 0 ? 'disabled' : ''}>↓ Save ${n || ''} ${noun}${n === 1 ? '' : 's'} as ZIP</button>
+      <button class="primary" id="extract-btn-tobuilder" ${!hasPdf || n === 0 ? 'disabled' : ''} title="Split ${multi ? 'these bundles' : 'this bundle'} into ${multi ? 'their' : 'its'} documents and load them into the builder so you can fix them and rebundle, with no ZIP round-trip. Replaces that tab's sections and documents, and restores the case details a bundle built here carries.">↻ Load ${n || ''} ${noun}${pl(n)} into builder</button>
+      <button id="extract-btn-run" ${!hasPdf || n === 0 ? 'disabled' : ''}>↓ Save ${n || ''} ${noun}${pl(n)} as ZIP</button>
       <button id="extract-btn-clear" ${!hasPdf ? 'disabled' : ''}>Reset</button>
-      <span class="extract-count">${hasPdf ? `${n} ${noun}${n === 1 ? '' : 's'} ready` : ''}</span>
+      <span class="extract-count">${count}</span>
     </div>
     ${preview}
     <div class="extract-log hidden" id="extract-log"></div>
@@ -18362,14 +18638,15 @@ function renderExtractPane(){
   const fileInput = document.getElementById('extract-file-input');
   drop.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', e => {
-    if (e.target.files[0]) _extractLoadPdf(e.target.files[0]);
+    const picked = Array.from(e.target.files || []);
+    if (picked.length) _extractAddFiles(picked);
   });
   drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('hover'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('hover'));
   drop.addEventListener('drop', e => {
     e.preventDefault();
     drop.classList.remove('hover');
-    if (e.dataTransfer.files[0]) _extractLoadPdf(e.dataTransfer.files[0]);
+    if (e.dataTransfer.files.length) _extractAddFiles(e.dataTransfer.files);
   });
   extractPaneEl.querySelectorAll('input[name="extract-gran"]').forEach(r => {
     r.addEventListener('change', ev => {
@@ -18385,12 +18662,24 @@ function renderExtractPane(){
       extractState.entries[i].title = ev.target.value;
     });
   });
+  extractPaneEl.querySelectorAll('input[data-extract-inc]').forEach(cb => {
+    cb.addEventListener('change', ev => {
+      const e = extractState.entries[+ev.target.dataset.extractInc];
+      e.include = ev.target.checked;
+      e.autoOff = false;
+      renderExtractPane();
+    });
+  });
   extractPaneEl.querySelectorAll('[data-extract-remove]').forEach(btn => {
     btn.addEventListener('click', ev => {
       const i = +ev.currentTarget.dataset.extractRemove;
       extractState.entries.splice(i, 1);
+      _extractMarkDuplicates();
       renderExtractPane();
     });
+  });
+  extractPaneEl.querySelectorAll('[data-extract-remove-bundle]').forEach(btn => {
+    btn.addEventListener('click', ev => _extractRemoveBundle(+ev.currentTarget.dataset.extractRemoveBundle));
   });
   const runBtn = document.getElementById('extract-btn-run');
   if (runBtn) runBtn.addEventListener('click', _extractRun);
@@ -18398,13 +18687,11 @@ function renderExtractPane(){
   if (toBuilderBtn) toBuilderBtn.addEventListener('click', _extractToBuilder);
   const clearBtn = document.getElementById('extract-btn-clear');
   if (clearBtn) clearBtn.addEventListener('click', () => {
-    extractState.pdfBytes = null;
-    extractState.pdfFile = null;
-    extractState.pageCount = 0;
-    extractState.sections = [];
-    extractState.documents = [];
+    _extractDupRun++;
+    extractState.bundles = [];
     extractState.granularity = 'document';
     extractState.entries = [];
+    extractState.dupStatus = '';
     renderExtractPane();
   });
 }
@@ -18420,7 +18707,8 @@ function _extractLog(msg, cls){
 }
 async function _extractRun(){
   const s = extractState;
-  if (!s.pdfBytes || !s.entries.length) return;
+  const picked = s.entries.filter(e => e.include);
+  if (!s.bundles.length || !picked.length) return;
   if (typeof JSZip === 'undefined'){
     alert('JSZip failed to load. Extract is unavailable, so reload the page and try again.');
     return;
@@ -18431,45 +18719,55 @@ async function _extractRun(){
   if (logEl){ logEl.textContent = ''; logEl.classList.remove('hidden'); }
   try {
     const { PDFDocument } = PDFLib;
-    const src = await PDFDocument.load(s.pdfBytes, { ignoreEncryption: true });
+    const multi = s.bundles.length > 1;
     const _noun = s.granularity === 'section' ? 'section' : 'document';
-    _extractLog(`Source loaded: ${s.pageCount} page${s.pageCount === 1 ? '' : 's'}, ${s.entries.length} ${_noun}${s.entries.length === 1 ? '' : 's'}`);
-    const zip = new JSZip();
+    const pl = k => (k === 1 ? '' : 's');
     // Folder + ZIP name mirror the uploaded bundle's filename, so dropping
     // Permission-Bundle-JR-2026-000123.pdf yields a matching .zip with a
-    // matching folder inside. _extractSafeFilename strips path separators
-    // and chars that would break ZIP entries.
-    const _stem = (s.pdfFile && s.pdfFile.name || 'case-bundle').replace(/\.pdf$/i, '');
-    const folderName = _extractSafeFilename(_stem);
-    const folder = zip.folder(folderName);
-    const usedNames = new Map();
-    for (const entry of s.entries){
-      const baseName = _extractSafeFilename(entry.title);
-      let filename = baseName + '.pdf';
-      const count = (usedNames.get(baseName) || 0) + 1;
-      usedNames.set(baseName, count);
-      if (count > 1) filename = `${baseName} (${count}).pdf`;
-      if (entry.pageStart < 0 || entry.pageEnd >= s.pageCount || entry.pageStart > entry.pageEnd){
-        _extractLog(`✗ ${filename}: invalid page range (${entry.pageStart + 1}–${entry.pageEnd + 1})`, 'err');
-        continue;
+    // matching folder inside. With several bundles the ZIP is named after all
+    // of them and each bundle gets its own folder inside it.
+    const stemOf = b => _extractSafeFilename((b.file && b.file.name || 'case-bundle').replace(/\.pdf$/i, ''));
+    const folderName = multi
+      ? _extractSafeFilename('Consolidated ' + s.bundles.map(stemOf).join(' + ')).slice(0, 120).trim()
+      : stemOf(s.bundles[0]);
+    _extractLog(`${picked.length} ${_noun}${pl(picked.length)} from ${s.bundles.length} bundle${pl(s.bundles.length)}`);
+    const zip = new JSZip();
+    const top = zip.folder(folderName);
+    for (const b of s.bundles){
+      const rows = picked.filter(e => e.bundle === b);
+      if (!rows.length) continue;
+      const src = await PDFDocument.load(b.bytes, { ignoreEncryption: true });
+      const folder = multi ? top.folder(stemOf(b)) : top;
+      _extractLog(`Source loaded: ${b.file.name}, ${b.pageCount} page${pl(b.pageCount)}, ${rows.length} ${_noun}${pl(rows.length)}`);
+      const usedNames = new Map();
+      for (const entry of rows){
+        const baseName = _extractSafeFilename(entry.title);
+        let filename = baseName + '.pdf';
+        const count = (usedNames.get(baseName) || 0) + 1;
+        usedNames.set(baseName, count);
+        if (count > 1) filename = `${baseName} (${count}).pdf`;
+        if (entry.pageStart < 0 || entry.pageEnd >= b.pageCount || entry.pageStart > entry.pageEnd){
+          _extractLog(`✗ ${filename}: invalid page range (${entry.pageStart + 1}–${entry.pageEnd + 1})`, 'err');
+          continue;
+        }
+        const out = await PDFDocument.create();
+        // Per-exhibit Extract output gets the same metadata helper as the
+        // main bundle build, with title overridden to the exhibit title and
+        // ref/party pulled from shared so the PDF Properties stays useful.
+        window.gmiauApplyPdfMetadata?.(out, {
+          title: entry.title,
+          ref: (typeof shared === 'object' && shared) ? (shared.matter || '') : '',
+          partyName: (typeof shared === 'object' && shared) ? (shared.name || '') : '',
+          creator: 'GMIAU Bundle Builder',
+        });
+        const indices = [];
+        for (let p = entry.pageStart; p <= entry.pageEnd; p++) indices.push(p);
+        const copied = await out.copyPages(src, indices);
+        for (const pg of copied) out.addPage(pg);
+        const bytes = await out.save();
+        folder.file(filename, bytes);
+        _extractLog(`• ${filename}, pages ${entry.pageStart + 1}–${entry.pageEnd + 1} (${(bytes.byteLength / 1024).toFixed(0)} KB)`, 'ok');
       }
-      const out = await PDFDocument.create();
-      // Per-exhibit Extract output gets the same metadata helper as the
-      // main bundle build, with title overridden to the exhibit title and
-      // ref/party pulled from shared so the PDF Properties stays useful.
-      window.gmiauApplyPdfMetadata?.(out, {
-        title: entry.title,
-        ref: (typeof shared === 'object' && shared) ? (shared.matter || '') : '',
-        partyName: (typeof shared === 'object' && shared) ? (shared.name || '') : '',
-        creator: 'GMIAU Bundle Builder',
-      });
-      const indices = [];
-      for (let p = entry.pageStart; p <= entry.pageEnd; p++) indices.push(p);
-      const copied = await out.copyPages(src, indices);
-      for (const pg of copied) out.addPage(pg);
-      const bytes = await out.save();
-      folder.file(filename, bytes);
-      _extractLog(`• ${filename}, pages ${entry.pageStart + 1}–${entry.pageEnd + 1} (${(bytes.byteLength / 1024).toFixed(0)} KB)`, 'ok');
     }
     _extractLog('Packaging ZIP…');
     const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
@@ -18489,17 +18787,22 @@ async function _extractRun(){
     if (runBtn) runBtn.disabled = false;
   }
 }
+// Section names compare without their letter prefix and case, so "A. Decision"
+// in one bundle and "Decision" in another are the same section.
+function _debundleNormSection(x){
+  return String(x == null ? '' : x).replace(/^[A-Za-z]{1,2}\.\s*/, '').trim().toLowerCase();
+}
 // Work out the sections a restored bundle should rebuild the tab with, and
 // which of them each split document belongs in. Three sources, best first:
 //   1. a v3 manifest's own section list: order, colours, sort modes, and any
 //      section that ended up empty, exactly as the bundle was built;
 //   2. a v2 manifest's per-document sectionName, in order of first appearance;
-//   3. the bookmark tree, when it has a real section → document level: each
-//      document falls in the section whose page range contains it.
+//   3. the bookmark tree of bundle b, when it has a real section → document
+//      level: each document falls in the section whose page range contains it.
 // Returns null when the bundle carries no section structure at all (a flat
 // outline from another tool), which leaves the caller appending as before.
-function _debundleSectionPlan(manifest, useManifest, splitEntries){
-  const norm = x => String(x == null ? '' : x).replace(/^[A-Za-z]{1,2}\.\s*/, '').trim().toLowerCase();
+function _debundleSectionPlan(manifest, useManifest, splitEntries, b){
+  const norm = _debundleNormSection;
   const mk = (name, colour, sortMode) => ({ name: name || 'Section', colour: colour || '#8b949e', sortMode: sortMode || 'upload' });
   const byName = secs => {
     const m = new Map();
@@ -18535,8 +18838,8 @@ function _debundleSectionPlan(manifest, useManifest, splitEntries){
   // actually has a section level. A flat outline reports one "section" per
   // document, and a sidebar section per document is worse than leaving the
   // tab's own sections alone.
-  const tree = extractState.sections || [];
-  if (tree.length && (extractState.documents || []).length > tree.length){
+  const tree = (b && b.sections) || [];
+  if (tree.length && ((b && b.documents) || []).length > tree.length){
     const secs = tree.map(sec => mk(sec.title));
     return { sections: secs, nameFor: (md, entry) => {
       for (let k = 0; k < tree.length; k++){
@@ -18547,86 +18850,122 @@ function _debundleSectionPlan(manifest, useManifest, splitEntries){
   }
   return null;
 }
-// Debundle → builder: split the loaded bundle into its documents (same split as
-// the ZIP path) and REPLACE the target tab with them: the bundle's own sections
-// go in, the tab's existing sections and documents go out, and the case details
-// come back off the manifest (RB 2026-09-01). Lets a colleague drop a finished
-// bundle, fix a document, and rebundle without a ZIP detour.
+// Debundle → builder: split the loaded bundle(s) into their documents (same
+// split as the ZIP path) and REPLACE the target tab with them: the bundles' own
+// sections go in, the tab's existing sections and documents go out, and the
+// case details come back off the manifest (RB 2026-09-01). Lets a colleague
+// drop a finished bundle, fix a document, and rebundle without a ZIP detour.
+// With several bundles (RB 2026-12-17) their sections are merged by name, in
+// the order they first appear, each bundle's documents go into the merged
+// sections in turn, and the case details come from the first bundle that has
+// them. Only ticked rows go in.
 async function _extractToBuilder(){
   const s = extractState;
-  if (!s.pdfBytes || !s.entries.length) return;
+  if (!s.bundles.length || !s.entries.some(e => e.include)) return;
   const btn = document.getElementById('extract-btn-tobuilder');
   if (btn) btn.disabled = true;
   const logEl = document.getElementById('extract-log');
   if (logEl){ logEl.textContent = ''; logEl.classList.remove('hidden'); }
   try {
     const { PDFDocument } = PDFLib;
-    const src = await PDFDocument.load(s.pdfBytes, { ignoreEncryption: true });
-    // If this bundle was built here it carries a manifest (dates + sections).
-    // When present and it lines up with the document-level split, restore the
-    // original filenames (so dates parse back) and tag each file with _ifyiMeta
-    // so the builder drops it into its original section.
-    const manifest = (typeof window.ifyiReadBundleManifest === 'function') ? window.ifyiReadBundleManifest(src) : null;
-    const useManifest = !!(manifest && manifest.docs && s.documents && manifest.docs.length === s.documents.length);
+    const multi = s.bundles.length > 1;
+    const pl = k => (k === 1 ? '' : 's');
     // The table IS the index the caseworker is working from: the rows they
-    // retyped and the rows they removed. So the split follows the table
-    // whenever its rows are documents, and the manifest is matched to each
-    // surviving row by page range rather than by position. Before this a
-    // manifest put a removed row straight back (RB 2026-09-01).
+    // retyped, unticked and removed. So the split follows the table whenever
+    // its rows are documents, and the manifest is matched to each surviving
+    // row by page range rather than by position. Before this a manifest put a
+    // removed row straight back (RB 2026-09-01).
     const rowsAreDocs = s.granularity === 'document';
-    const splitEntries = (useManifest && !rowsAreDocs) ? s.documents : s.entries;
-    const mdByPages = new Map(), titleByPages = new Map();
-    (s.documents || []).forEach((d, i) => {
-      const k = d.pageStart + ':' + d.pageEnd;
-      titleByPages.set(k, d.title);
-      if (useManifest) mdByPages.set(k, manifest.docs[i]);
-    });
-    if (manifest && !useManifest) _extractLog('Bundle manifest found but it does not line up with the bookmarks, so restoring by bookmark only.', 'warn');
-    const plan = _debundleSectionPlan(manifest, useManifest, splitEntries);
-    _extractLog(`Debundling ${splitEntries.length} document${splitEntries.length === 1 ? '' : 's'} into the builder${useManifest ? ' (restoring dates + sections)' : (plan ? ' (restoring sections)' : '')}…`);
+    const merged = [];
+    const mergedByKey = new Map();
     const files = [];
     const usedNames = new Map();
-    for (let idx = 0; idx < splitEntries.length; idx++){
-      const entry = splitEntries[idx];
-      if (entry.pageStart < 0 || entry.pageEnd >= s.pageCount || entry.pageStart > entry.pageEnd){
-        _extractLog(`✗ ${entry.title}: invalid page range`, 'err'); continue;
+    let caseMeta = null, caseFrom = null, anyPlan = false, unstamped = false;
+    for (let bi = 0; bi < s.bundles.length; bi++){
+      const b = s.bundles[bi];
+      const pre = multi ? `[${bi + 1}] ` : '';
+      const rows = s.entries.filter(e => e.bundle === b && e.include);
+      if (!rows.length){
+        if (multi) _extractLog(`${pre}${b.file.name}: nothing ticked, so skipped.`, 'warn');
+        continue;
       }
-      const _key = entry.pageStart + ':' + entry.pageEnd;
-      const md = useManifest ? (rowsAreDocs ? (mdByPages.get(_key) || null) : manifest.docs[idx]) : null;
-      // A row whose title the caseworker retyped beats both the manifest and
-      // the bookmark label. Matched on the pages it covers, so removing a row
-      // above it does not make every title below shift up one.
-      const _orig = rowsAreDocs ? titleByPages.get(_key) : undefined;
-      const _typed = (_orig !== undefined && entry.title !== _orig) ? entry.title : null;
-      // The title this document had in the bundle's index. Left null for an
-      // external bundle, where the bookmark label is all there is and the
-      // filename parse still lifts a date out of it into the date column.
-      const indexTitle = _typed || (md && md.cleanTitle) || null;
-      let base = _typed ? _extractSafeFilename(_typed)
-        : (md && md.rawName && md.rawName.trim())
-        ? md.rawName.replace(/[\\/:*?\"<>|]/g, ' ').trim()
-        : _extractSafeFilename(entry.title);
-      let filename = base + '.pdf';
-      const count = (usedNames.get(base) || 0) + 1; usedNames.set(base, count);
-      if (count > 1) filename = `${base} (${count}).pdf`;
-      const out = await PDFDocument.create();
-      const indices = [];
-      for (let p = entry.pageStart; p <= entry.pageEnd; p++) indices.push(p);
-      const copied = await out.copyPages(src, indices);
-      for (const pg of copied) out.addPage(pg);
-      const bytes = await out.save();
-      const file = new File([bytes], filename, { type: 'application/pdf' });
-      // _ifyiMeta is read by ifyiResolveDocMeta inside each tab's handleFiles,
-      // so the section a document sat in survives even without a manifest:
-      // there the name comes off the bookmark tree instead.
-      const secName = plan ? plan.nameFor(md, entry) : null;
-      if (md || secName || indexTitle)
-        file._ifyiMeta = { sectionName: (md && md.sectionName) || secName || null,
-                           displayDate: (md && md.displayDate) || null,
-                           sortDate: (md && md.sortDate) || null,
-                           cleanTitle: indexTitle };
-      files.push(file);
-      _extractLog(`• ${filename}, pages ${entry.pageStart + 1}–${entry.pageEnd + 1}${md ? ' ✓' : ''}`, 'ok');
+      const src = await PDFDocument.load(b.bytes, { ignoreEncryption: true });
+      // If this bundle was built here it carries a manifest (dates + sections).
+      // When present and it lines up with the document-level split, restore the
+      // original filenames (so dates parse back) and tag each file with _ifyiMeta
+      // so the builder drops it into its original section.
+      const manifest = (typeof window.ifyiReadBundleManifest === 'function') ? window.ifyiReadBundleManifest(src) : null;
+      const useManifest = !!(manifest && manifest.docs && b.documents && manifest.docs.length === b.documents.length);
+      // Section rows with a manifest: split by document, keeping the documents
+      // that fall inside a section row still ticked.
+      const splitEntries = (useManifest && !rowsAreDocs)
+        ? b.documents.filter(d => rows.some(r => d.pageStart >= r.pageStart && d.pageStart <= r.pageEnd))
+        : rows;
+      const mdByPages = new Map(), titleByPages = new Map();
+      (b.documents || []).forEach((d, i) => {
+        const k = d.pageStart + ':' + d.pageEnd;
+        titleByPages.set(k, d.title);
+        if (useManifest) mdByPages.set(k, manifest.docs[i]);
+      });
+      if (manifest && !useManifest) _extractLog(`${pre}Bundle manifest found but it does not line up with the bookmarks, so restoring by bookmark only.`, 'warn');
+      const plan = _debundleSectionPlan(manifest, useManifest, splitEntries, b);
+      if (plan){
+        anyPlan = true;
+        for (const sec of plan.sections){
+          const k = _debundleNormSection(sec.name);
+          if (!mergedByKey.has(k)){ mergedByKey.set(k, sec.name); merged.push(sec); }
+        }
+      } else if (multi){
+        _extractLog(`${pre}${b.file.name} has no section tree, so its documents go in without a section. Check where they land.`, 'warn');
+      }
+      if (manifest && manifest.case && !caseMeta){ caseMeta = manifest.case; caseFrom = b; }
+      if (manifest && !manifest.case) unstamped = true;
+      _extractLog(`${pre}Debundling ${splitEntries.length} document${pl(splitEntries.length)}${multi ? ' from ' + b.file.name : ''} into the builder${useManifest ? ' (restoring dates + sections)' : (plan ? ' (restoring sections)' : '')}…`);
+      for (const entry of splitEntries){
+        if (entry.pageStart < 0 || entry.pageEnd >= b.pageCount || entry.pageStart > entry.pageEnd){
+          _extractLog(`✗ ${entry.title}: invalid page range`, 'err'); continue;
+        }
+        const _key = entry.pageStart + ':' + entry.pageEnd;
+        const md = useManifest ? (mdByPages.get(_key) || null) : null;
+        // A row whose title the caseworker retyped beats both the manifest and
+        // the bookmark label. Matched on the pages it covers, so removing a row
+        // above it does not make every title below shift up one.
+        const _orig = rowsAreDocs ? titleByPages.get(_key) : undefined;
+        const _typed = (_orig !== undefined && entry.title !== _orig) ? entry.title : null;
+        // The title this document had in the bundle's index. Left null for an
+        // external bundle, where the bookmark label is all there is and the
+        // filename parse still lifts a date out of it into the date column.
+        const indexTitle = _typed || (md && md.cleanTitle) || null;
+        let base = _typed ? _extractSafeFilename(_typed)
+          : (md && md.rawName && md.rawName.trim())
+          ? md.rawName.replace(/[\\/:*?\"<>|]/g, ' ').trim()
+          : _extractSafeFilename(entry.title);
+        // One name space across every bundle, so two bundles' "Decision.pdf"
+        // both arrive in the builder.
+        let filename = base + '.pdf';
+        const count = (usedNames.get(base) || 0) + 1; usedNames.set(base, count);
+        if (count > 1) filename = `${base} (${count}).pdf`;
+        const out = await PDFDocument.create();
+        const indices = [];
+        for (let p = entry.pageStart; p <= entry.pageEnd; p++) indices.push(p);
+        const copied = await out.copyPages(src, indices);
+        for (const pg of copied) out.addPage(pg);
+        const bytes = await out.save();
+        const file = new File([bytes], filename, { type: 'application/pdf' });
+        // _ifyiMeta is read by ifyiResolveDocMeta inside each tab's handleFiles,
+        // so the section a document sat in survives even without a manifest:
+        // there the name comes off the bookmark tree instead. The name is the
+        // merged section's, so both bundles' documents land in the same one.
+        const rawSec = (md && md.sectionName) || (plan ? plan.nameFor(md, entry) : null);
+        const secName = rawSec ? (mergedByKey.get(_debundleNormSection(rawSec)) || rawSec) : null;
+        if (md || secName || indexTitle)
+          file._ifyiMeta = { sectionName: secName,
+                             displayDate: (md && md.displayDate) || null,
+                             sortDate: (md && md.sortDate) || null,
+                             cleanTitle: indexTitle };
+        files.push(file);
+        _extractLog(`• ${filename}, pages ${entry.pageStart + 1}–${entry.pageEnd + 1}${md ? ' ✓' : ''}`, 'ok');
+      }
     }
     if (!files.length){ _extractLog('Nothing to load.', 'err'); return; }
     // Target the last-active build tab if there is one, else the tab that
@@ -18636,12 +18975,12 @@ async function _extractToBuilder(){
     // open. Targeting the active tab is how a further-submissions bundle came
     // back out as an appeal bundle (RB 2026-08-28).
     let tab = null;
-    if (manifest && manifest.case && typeof window.ifyiApplyBundleCaseMeta === 'function'){
-      tab = window.ifyiApplyBundleCaseMeta(manifest.case);
-      if (tab) _extractLog(`Bundle says it is a ${window.ifyiBundleCaseLabel(manifest.case)}; Case Details set to match.`, 'ok');
+    if (caseMeta && typeof window.ifyiApplyBundleCaseMeta === 'function'){
+      tab = window.ifyiApplyBundleCaseMeta(caseMeta);
+      if (tab) _extractLog(`${multi ? caseFrom.file.name + ' says it' : 'Bundle says it'} is a ${window.ifyiBundleCaseLabel(caseMeta)}; Case Details set to match.`, 'ok');
     }
     if (!tab){
-      if (manifest && !manifest.case)
+      if (unstamped)
         _extractLog('This bundle predates the bundle-type stamp, so the matter type is left alone. Check Case Details before you rebundle.', 'warn');
       tab = buildTabs.indexOf(window.active) !== -1
         ? window.active
@@ -18650,20 +18989,20 @@ async function _extractToBuilder(){
     const handler = window[tab + '_handleFiles'];
     if (typeof handler !== 'function'){ _extractLog('Could not find a builder tab to load into.', 'err'); return; }
     if (typeof activate === 'function') activate(tab);
-    // Restore replaces: seed the tab with the bundle's own sections and no
+    // Restore replaces: seed the tab with the bundles' own sections and no
     // documents (which clears whatever was there), then feed the split PDFs
     // through the normal file handler so dates parse and _ifyiMeta drops each
     // one back into the section it came from.
     const applySession = window.tools && window.tools[tab] && window.tools[tab].applySession;
-    if (plan && typeof applySession === 'function'){
-      const secs = plan.sections.map((sec, i) => ({ id: 'dbs' + i, name: sec.name, colour: sec.colour, sortMode: sec.sortMode }));
+    if (anyPlan && typeof applySession === 'function'){
+      const secs = merged.map((sec, i) => ({ id: 'dbs' + i, name: sec.name, colour: sec.colour, sortMode: sec.sortMode }));
       await applySession({ tool: tab, version: 1, sections: secs, docs: [], manualOrder: {} }, new Map());
-      _extractLog(`Replaced the ${tab} tab's sections with the bundle's ${secs.length} section${secs.length === 1 ? '' : 's'}.`, 'ok');
-    } else if (!plan){
-      _extractLog('This bundle has no section tree, so its documents are added to the tab as it stands.', 'warn');
+      _extractLog(`Replaced the ${tab} tab's sections with ${multi ? 'the bundles\' ' : 'the bundle\'s '}${secs.length} section${pl(secs.length)}${multi ? ' (same-named sections merged)' : ''}.`, 'ok');
+    } else if (!anyPlan){
+      _extractLog(`${multi ? 'These bundles have' : 'This bundle has'} no section tree, so ${multi ? 'their' : 'its'} documents are added to the tab as it stands.`, 'warn');
     }
     await handler(files);
-    _extractLog(`Loaded ${files.length} document${files.length === 1 ? '' : 's'} into the ${tab} builder. Fix them and press Build to rebundle.`, 'ok');
+    _extractLog(`Loaded ${files.length} document${pl(files.length)} into the ${tab} builder. Fix them and press Build to rebundle.`, 'ok');
   } catch(err){
     console.warn('Debundle→builder failed', err);
     _extractLog(`Fatal: ${err.message || err}`, 'err');
