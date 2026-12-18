@@ -2372,7 +2372,13 @@ function readMark(pdf){
 function writeMark(pdf,o){
   pdf.catalog.set(PDFLib.PDFName.of(DYI_MARK),PDFLib.PDFHexString.fromText(JSON.stringify(Object.assign({v:1,kind:'ifyi-social-media-dyi'},o))));
 }
-const loadPdf=async f=>PDFLib.PDFDocument.load(await f.arrayBuffer(),{ignoreEncryption:true});
+const loadPdf=async f=>{
+  let buf;
+  // Firefox only says "The operation was aborted" when the file has gone.
+  try{ buf=await f.arrayBuffer(); }
+  catch(e){ throw new Error('“'+f.name+'” has been moved, renamed or deleted since you added it. Put it back where it was, or remove it and add it again.'); }
+  return PDFLib.PDFDocument.load(buf,{ignoreEncryption:true});
+};
 async function run(fn){
   if(busy) return; busy=true; paint();
   try{ await fn(); }

@@ -2242,6 +2242,22 @@ window.ifyiReadDyi = function(pdf, filename){
   return /download[ _-]*your[ _-]*(?:facebook[ _-]*)?information|(?:^|[^a-z0-9])dyi(?:[^a-z0-9]|$)/i.test(String(filename || '')) ? { kind: 'name' } : null;
 };
 window.ifyiIsDyiMade = d => !!d && d.kind !== 'name';
+// A build reads every document from disk again. One moved, renamed or deleted
+// since it was added only says "The operation was aborted" (Firefox), so
+// name them all first. One byte is enough to find out.
+window.ifyiCheckFilesThere = async function (docs) {
+  const gone = [];
+  for (const d of docs) {
+    if (!d.file) continue;
+    try { await d.file.slice(0, 1).arrayBuffer(); } catch (e) { gone.push('“' + d.file.name + '”'); }
+  }
+  if (!gone.length) return;
+  const one = gone.length === 1;
+  throw new Error((one ? 'this file has' : gone.length + ' files have')
+    + ' been moved, renamed or deleted since you added ' + (one ? 'it' : 'them') + ': ' + gone.join(', ')
+    + '. Put ' + (one ? 'it' : 'them') + ' back where ' + (one ? 'it was' : 'they were')
+    + ', or remove ' + (one ? 'it' : 'them') + ' from the list and add ' + (one ? 'it' : 'them') + ' again.');
+};
 window.ifyiDyiTitle = d => ({ numbered: 'Social Media (DYI): Full File', schedule: 'Social Media (DYI): Schedule and Key Documents' })[d.kind] || 'Social Media (DYI)';
 const _ifyiSecName = s => String((s && s.name) || '').replace(/^(?:part\s+)?[a-z0-9]{1,3}\s*[.:)]\s*/i, '').trim().toLowerCase();
 const _ifyiIsSocialSec = s => /^social media\b/.test(_ifyiSecName(s));
@@ -7138,6 +7154,7 @@ async function buildBundle(){
   { const _bb=document.getElementById('appeal-buildBtn'); if(_bb)_bb.disabled=true; }
   try{
     setStatus('Loading documents…');
+    await window.ifyiCheckFilesThere(validDocs);
     const loaded=new Map();
     const _noOcr=[];
     for(const doc of validDocs){
@@ -9570,6 +9587,7 @@ async function buildBundle(){
   document.getElementById('application-buildBtn').disabled=true;
   try{
     setStatus('Loading documents…');
+    await window.ifyiCheckFilesThere(validDocs);
     const loaded=new Map();
     for(const doc of validDocs){
       const buf=await doc.file.arrayBuffer();
@@ -11892,6 +11910,7 @@ async function buildBundle(){
   document.getElementById('jr-buildBtn').disabled=true;
   try{
     setStatus('Loading documents…');
+    await window.ifyiCheckFilesThere(validDocs);
     const loaded=new Map();
     for(const doc of validDocs){
       const buf=await doc.file.arrayBuffer();
@@ -14004,6 +14023,7 @@ async function buildBundle(){
   document.getElementById('custom-buildBtn').disabled=true;
   try{
     setStatus('Loading documents…');
+    await window.ifyiCheckFilesThere(validDocs);
     const loaded=new Map();
     for(const doc of validDocs){
       const buf=await doc.file.arrayBuffer();
