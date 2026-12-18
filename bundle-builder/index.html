@@ -2171,7 +2171,6 @@ window.ifyiBundleCaseMeta = function(tabId){
   const _v = id => (document.getElementById(id)?.value || '') || null;
   if (['appeal','application','jr','custom'].indexOf(tabId) === -1) return null;
   const m = { tab: tabId, matterType: tabId === 'jr' ? 'judicial_review' : tabId };
-  if (tabId === 'application' && /^facebook_dyi/.test(_v('application-iCaseType') || '')) m.matterType = 'social_media';
   if (tabId === 'appeal')      m.appealBundleType    = _v('appeal-iBundleType');
   if (tabId === 'application') m.applicationCaseType = _v('application-iCaseType');
   if (tabId === 'jr'){         m.jrCourt             = _v('jr-iCourt');
@@ -2229,6 +2228,65 @@ window.ifyiReadBundleManifest = function(pdfDoc){
     return (obj && Array.isArray(obj.docs)) ? obj : null;
   }catch(e){ return null; }
 };
+// ── Social Media (DYI) files (RB 2026-12-18) ─────────────────────────
+// PDFs made by social-media-dyi.html carry a marker in their catalog, so they
+// are known whatever the file is called. Others are only guessed by name.
+// kind: 'finished' (schedule and full file), 'schedule' (schedule volume, full
+// file separate), 'numbered' (no schedule), 'name' (a guess).
+window.ifyiReadDyi = function(pdf, filename){
+  try{
+    const v = pdf && pdf.catalog.get(PDFLib.PDFName.of('IfyiSocialMediaDyi'));
+    const m = v && typeof v.decodeText === 'function' ? JSON.parse(v.decodeText()) : null;
+    if (m && m.kind === 'ifyi-social-media-dyi') return { kind: !m.schedule ? 'numbered' : m.separate ? 'schedule' : 'finished' };
+  }catch(e){ console.warn('[bundle-builder] DYI marker not read', e); }
+  return /download[ _-]*your[ _-]*(?:facebook[ _-]*)?information|(?:^|[^a-z0-9])dyi(?:[^a-z0-9]|$)/i.test(String(filename || '')) ? { kind: 'name' } : null;
+};
+window.ifyiIsDyiMade = d => !!d && d.kind !== 'name';
+window.ifyiDyiTitle = d => ({ numbered: 'Social Media (DYI): Full File', schedule: 'Social Media (DYI): Schedule and Key Documents' })[d.kind] || 'Social Media (DYI)';
+const _ifyiSecName = s => String((s && s.name) || '').replace(/^(?:part\s+)?[a-z0-9]{1,3}\s*[.:)]\s*/i, '').trim().toLowerCase();
+const _ifyiIsSocialSec = s => /^social media\b/.test(_ifyiSecName(s));
+// The Social Media section, made the first time it is needed: after the
+// client's own evidence, and before the country evidence where that comes later.
+window.ifyiSocialSection = function(sections, uid, colour){
+  const hit = sections.find(_ifyiIsSocialSec); if (hit) return hit.id;
+  const country = sections.findIndex(s => /country/.test(_ifyiSecName(s)));
+  const own = sections.map((s, i) => /evidence/.test(_ifyiSecName(s)) && !/country|respondent|rule 15|previous/.test(_ifyiSecName(s)) ? i : -1).filter(i => i >= 0);
+  const before = own.filter(i => country >= 0 && i < country);
+  let at = before.length ? before[before.length - 1] + 1 : own.length ? own[own.length - 1] + 1
+         : sections.findIndex(s => /country|authorit|legislation|case law|unassigned/.test(_ifyiSecName(s)));
+  if (at < 0) at = sections.length;
+  const sec = { id: uid(), name: 'Social Media', colour: colour || '#58a6ff', sortMode: 'upload' };
+  sections.splice(at, 0, sec);
+  return sec.id;
+};
+// Where a file nobody recognises goes: the last section, but never Social Media.
+window.ifyiLastSection = function(sections){
+  const l = sections.filter(s => !_ifyiIsSocialSec(s)); return l[l.length - 1] || sections[sections.length - 1];
+};
+// After a drop: offer to move PDFs that only look like a DYI file by name.
+window.ifyiOfferDyi = function(added, sections, uid, colour){
+  const l = added.filter(d => d.dyi && d.dyi.kind === 'name' && !_ifyiIsSocialSec(sections.find(s => s.id === d.sectionId)));
+  if (!l.length || !confirm('These look like Download Your Information files:\n\n' + l.map(d => d.rawName).join('\n') + '\n\nPut them in the Social Media section?')) return;
+  const id = window.ifyiSocialSection(sections, uid, colour);
+  for (const d of l) d.sectionId = id;
+};
+// Before a build: a full DYI file with no schedule beside it. False = stop.
+window.ifyiDyiCheck = function(docs){
+  const live = docs.filter(d => !d.error && !d._synthetic);
+  const bare = live.filter(d => d.dyi && (d.dyi.kind === 'numbered' || d.dyi.kind === 'name'));
+  const sched = live.some(d => (d.dyi && d.dyi.kind === 'schedule') || /schedule of key documents/i.test((d.cleanTitle || '') + ' ' + (d.rawName || '')));
+  if (!bare.length || sched) return true;
+  return confirm('No schedule was found for:\n\n' + bare.map(d => d.cleanTitle || d.rawName).join('\n')
+    + '\n\nAAS (XX (PJAK) \u2013 DYI evidence) Iran [2026] UKUT 499 (IAC) at [35]: producing the full DYI file without identifying what is relied on is contrary to rule 2. The Social Media (DYI) tool makes the schedule.\n\nBuild anyway?');
+};
+// The Social Media (DYI) tool, on the site or beside this offline copy.
+window.ifyiDyiToolUrl = function(){
+  if (location.protocol !== 'file:') return '/social-media-dyi/';
+  const f = decodeURIComponent(location.pathname.split('/').pop() || '');
+  return f === 'bundle-builder-offline.html' ? 'social-media-dyi-offline.html' : f === 'bundle-builder.html' ? 'social-media-dyi.html' : 'Social%20Media%20DYI.html';
+};
+const IFYI_OLD_DYI = 'this is a Social Media (DYI) bundle. Open it in the Social Media (DYI) tool instead (Case Details has the link), using Open saved work.';
+const ifyiIsOldDyi = ct => /^facebook_dyi/.test(String(ct || ''));
 // Resolve a document's section/date at load time, honouring a File that carries
 // _ifyiMeta from a manifest (Debundle round-trip). Falls back to parsed values.
 // Take a document date out of a title, keeping the title's own casing (an
@@ -4594,7 +4652,7 @@ code,pre,kbd,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospa
 })(window);
 </script></head>
 <body>
-<header class="ifyi-topbar"><a class="ifyi-brand" href="/lawyer/"><svg viewBox='0 0 64 64' width='26' height='26' aria-hidden='true'><rect width='64' height='64' rx='14' fill='var(--accent)'/><path d='M18 18l12 14-12 14' fill='none' stroke='var(--accent-btn-text)' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg><img class="ifyi-glyph" src="icons/icon.svg" alt="" width="24" height="24" onerror="this.remove()"> immigration.fyi</a><span class="ifyi-sisters"><button type="button" class="ifyi-toolname" aria-haspopup="true">Bundle Builder<span class="caret">▾</span></button><div><a href="/bundle-builder/" class="on" aria-current="page">Bundle Builder</a><a href="/evidence-exhibitor/">Evidence Exhibitor</a><a href="/country-schedule/">Country Schedule</a></div></span><button class="ifyi-backbtn" type="button" hidden aria-label="Back to the previous page" title="Back">←</button><span class="ifyi-sp"></span><span class="ifyi-tools"><button type="button" aria-haspopup="true">Tools</button><div><div><p><a class="ifyi-door" href="/lawyer/">Casework</a></p><a href="/asylum-interview-reviewer/">Asylum Interview Reviewer</a><b aria-current="page">Bundle Builder</b><a href="/cw-form-completion/">CW Form Completion</a><a href="/caselaw-finder/">Case Law Finder</a><a href="/country-schedule/">Country Schedule</a><a href="/document-compare/">Document Compare</a><a href="/evidence-exhibitor/">Evidence Exhibitor</a><a href="/evidence-matrix/">Evidence Matrix</a><a href="/genogram-generator/">Genogram Generator</a><a href="/gov.uk-archive-checker/">Gov.UK Archive Check</a><a href="/image-annotator/">Image Annotator</a></div></div></span></header>
+<header class="ifyi-topbar"><a class="ifyi-brand" href="/lawyer/"><svg viewBox='0 0 64 64' width='26' height='26' aria-hidden='true'><rect width='64' height='64' rx='14' fill='var(--accent)'/><path d='M18 18l12 14-12 14' fill='none' stroke='var(--accent-btn-text)' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg><img class="ifyi-glyph" src="icons/icon.svg" alt="" width="24" height="24" onerror="this.remove()"> immigration.fyi</a><span class="ifyi-sisters"><button type="button" class="ifyi-toolname" aria-haspopup="true">Bundle Builder<span class="caret">▾</span></button><div><a href="/bundle-builder/" class="on" aria-current="page">Bundle Builder</a><a href="/evidence-exhibitor/">Evidence Exhibitor</a><a href="/country-schedule/">Country Schedule</a></div></span><button class="ifyi-backbtn" type="button" hidden aria-label="Back to the previous page" title="Back">←</button><span class="ifyi-sp"></span><span class="ifyi-tools"><button type="button" aria-haspopup="true">Tools</button><div><div><p><a class="ifyi-door" href="/lawyer/">Casework</a></p><a href="/asylum-interview-reviewer/">Asylum Interview Reviewer</a><b aria-current="page">Bundle Builder</b><a href="/cw-form-completion/">CW Form Completion</a><a href="/caselaw-finder/">Case Law Finder</a><a href="/country-schedule/">Country Schedule</a><a href="/document-compare/">Document Compare</a><a href="/evidence-exhibitor/">Evidence Exhibitor</a><a href="/evidence-matrix/">Evidence Matrix</a><a href="/genogram-generator/">Genogram Generator</a><a href="/gov.uk-archive-checker/">Gov.UK Archive Check</a><a href="/image-annotator/">Image Annotator</a><a href="/social-media-dyi/">Social Media (DYI)</a></div></div></span></header>
 
 <header>
  <h1> Bundle Builder</h1>
@@ -4672,11 +4730,10 @@ code,pre,kbd,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospa
  <div class="cd-grid">
  <label class="cd-field cd-field-wide">
  <span>Matter type</span>
- <div class="matter-toggle" id="matterToggle" title="Application / Appeal / Judicial Review / Social Media (DYI) / Custom, pushed to every tab. Social Media (DYI) = a Download Your Information file with its Schedule of Key Documents. Custom = no proforma sections + Custom Header drives the cover.">
+ <div class="matter-toggle" id="matterToggle" title="Application / Appeal / Judicial Review / Custom, pushed to every tab. Custom = no proforma sections + Custom Header drives the cover.">
  <button type="button" class="matter-btn" id="matterApplication">Application</button>
  <button type="button" class="matter-btn active" id="matterAppeal">Appeal</button>
  <button type="button" class="matter-btn" id="matterJR">JR</button>
- <button type="button" class="matter-btn" id="matterSocial">Social Media (DYI)</button>
  <button type="button" class="matter-btn" id="matterCustom">Custom</button>
  </div>
  <!-- JR-court sub-toggle moved to Bundle Options (Stage 4c), was a
@@ -4723,22 +4780,13 @@ code,pre,kbd,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospa
  </label>
  </div>
 
- <!-- Social Media (DYI): which cover. Runs on the Application tab as the
- facebook_dyi / facebook_dyi_appeal type (RB 2026-12-15). -->
- <div class="cd-grid" data-matter="social_media">
- <label class="cd-field cd-field-wide">
- <span>Cover</span>
- <div class="matter-toggle" id="cd-social-cover" title="Appeal: the tribunal heading. Application: the Home Office reference rows, e.g. for further submissions.">
- <button type="button" class="matter-btn" data-val="appeal">Appeal (tribunal heading)</button>
- <button type="button" class="matter-btn" data-val="application">Application (Home Office reference)</button>
- </div>
- <span class="cd-hint">Build it on the Bundle tab: the Schedule of Key Documents (AAS (XX (PJAK) &#8211; DYI evidence) Iran [2026] UKUT 00499 (IAC)) is filled in above the documents.</span>
- </label>
- </div>
+ <!-- Social Media (DYI) is its own tool since 2026-12-18 (RB). -->
+ <p class="cd-hint" style="margin:14px 0">Facebook Download Your Information files are numbered and scheduled in the <a id="cd-dyi-link" href="/social-media-dyi/" target="_blank" rel="noopener">Social Media (DYI) tool</a>. Add the finished PDF here and it goes into a Social Media section.</p>
+ <script>document.getElementById('cd-dyi-link').href = window.ifyiDyiToolUrl();</script>
 
  <!-- Bundle title for THIS case (appeal, application, JR). Sits above the
  Config-tab default; a Custom Masthead index title still beats it. -->
- <div class="cd-grid" data-matter="appeal,application,judicial_review,social_media">
+ <div class="cd-grid" data-matter="appeal,application,judicial_review">
  <label class="cd-field cd-field-wide">
  <span>Bundle title (this case)</span>
  <input type="text" id="cd-bundle-title" placeholder="The default title for this bundle type" autocomplete="off" list="cd-bundle-title-list">
@@ -4759,7 +4807,7 @@ code,pre,kbd,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospa
  </div>
 
  <!-- Application-only -->
- <div class="cd-grid" data-matter="application,social_media">
+ <div class="cd-grid" data-matter="application">
  <label class="cd-field cd-field-wide">
  <span style="display:flex;align-items:center;gap:8px;cursor:pointer;text-transform:none;letter-spacing:0">
  <input type="checkbox" id="cd-application-paginate" checked>
@@ -4845,13 +4893,13 @@ code,pre,kbd,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospa
  <details class="cd-more" id="cd-more">
  <summary>More options<span class="cd-more-hint">page numbers, JR details, protection, custom header, case details file</span></summary>
  <div class="cd-more-body">
- <h2 data-matter="appeal,application,judicial_review,social_media,custom" id="cd-bundle-options-h2">Bundle options</h2>
+ <h2 data-matter="appeal,application,judicial_review,custom" id="cd-bundle-options-h2">Bundle options</h2>
 
  <!-- Page-number placement + clash avoidance: shown for every proforma
  matter type, since all four build flows read ifyiPageNumPos and the
  relocate toggle. (The application-only on/off toggle above stays put;
  appeal / JR / custom always paginate.) -->
- <div class="cd-grid" data-matter="appeal,application,judicial_review,social_media">
+ <div class="cd-grid" data-matter="appeal,application,judicial_review">
  <label class="cd-field cd-field-wide">
  <span>Page number position</span>
  <span style="display:flex;gap:8px">
@@ -6147,7 +6195,7 @@ function categorise(title){
   // else the last section in the list.
   const unassigned = sections.find(s => s.name === 'Unassigned');
   if (unassigned) return unassigned.id;
-  return sections[sections.length-1]?.id??sections[0].id;
+  return (window.ifyiLastSection(sections)||sections[0]).id;
 }
 
 // ── File handling ────────────────────────────────────────────────────
@@ -6186,18 +6234,20 @@ async function handleFiles(files){
   const _P=window.ifyiProgress;
   if(_P) await _P.show('Reading files\u2026');
   let _readDone=0;
+  const _had=docs.length;
   const _hintRank=new Map();   // section id -> folder position, when folders carry 01 / A prefixes
   for(const file of pdfs){
     if(_P) await _P.span(0, 100, _readDone++, pdfs.length, 'Reading file');
     const stem=file.name.replace(/\.pdf$/i,'');
     const _stem=window.gmiauSplitFileNumber(stem).rest;   // "01 Witness Statement" is titled "Witness Statement"
     const {cleanTitle,sortDate,displayDate}=(window.ifyiOeEnabled&&window.ifyiOeEnabled())?window.ifyiOeParse(_stem):extractDate(_stem);
-    let pageCount=null,error=null,sourceBookmarks=[];
+    let pageCount=null,error=null,sourceBookmarks=[],_smd=null;
     try{
       const buf=await file.arrayBuffer();
       const pdf=await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true});
       pageCount=pdf.getPageCount();
       sourceBookmarks=getSourceBookmarks(pdf);
+      _smd=window.ifyiReadDyi(pdf,file.name);
     }catch(e){error='unreadable';}
     const _dm=(typeof window.ifyiResolveDocMeta==='function')?window.ifyiResolveDocMeta(file,categorise(cleanTitle),displayDate,sortDate,sections,cleanTitle):{sectionId:categorise(cleanTitle),displayDate,sortDate,cleanTitle};
     // Folder drop: a first-level subfolder name overrides keyword routing.
@@ -6215,8 +6265,15 @@ async function handleFiles(files){
       }
       if(file.ifyiSectionRank!=null && !_hintRank.has(_secId)) _hintRank.set(_secId,file.ifyiSectionRank);
     }
-    docs.push({id:uid(),file,rawName:stem,cleanTitle:_dm.cleanTitle,displayDate:_dm.displayDate,sortDate:_dm.sortDate,sectionId:_secId,pageCount,sourceBookmarks,error});
+    // A file made by the Social Media (DYI) tool goes to its own section, ahead
+    // of the keyword and folder rules. A Debundled file keeps its old place.
+    if(window.ifyiIsDyiMade(_smd)&&!file._ifyiMeta){
+      _secId=window.ifyiSocialSection(sections,uid,PAL[sections.length%PAL.length]);
+      _dm.cleanTitle=window.ifyiDyiTitle(_smd); _dm.displayDate=null; _dm.sortDate=null;
+    }
+    docs.push({id:uid(),file,rawName:stem,cleanTitle:_dm.cleanTitle,displayDate:_dm.displayDate,sortDate:_dm.sortDate,sectionId:_secId,pageCount,sourceBookmarks,error,dyi:_smd});
   }
+  window.ifyiOfferDyi(docs.slice(_had),sections,uid,PAL[sections.length%PAL.length]);
   window.gmiauOrderSectionsByRank(sections,_hintRank);
   if(_P) _P.done();
   renderAll(); clearStatus();
@@ -7072,6 +7129,7 @@ async function getPartBPlaceholder(){
 }
 
 async function buildBundle(){
+  if(!window.ifyiDyiCheck(docs)) return;
   const {PDFDocument}=PDFLib;
   const appealNo=document.getElementById('appeal-iAppeal').value.trim();
   const appellant=document.getElementById('appeal-iAppellant').value.trim();
@@ -7107,7 +7165,7 @@ async function buildBundle(){
       doc._clashBoxes = null;
       try{
         if(typeof window.ifyiNativeNumberMode==='function' && window.ifyiNativeNumberMode()!=='off'){
-          doc._clashBoxes = await ifyiDetectClashBoxes(buf);
+          if(!window.ifyiIsDyiMade(doc.dyi)) doc._clashBoxes = await ifyiDetectClashBoxes(buf);   // leave DYI-001 numbers alone
         }
       }catch(e){ /* best-effort */ }
     }
@@ -7360,17 +7418,17 @@ async function _applySession(session, pdfFiles){
     const nsid=secIdMap.get(d.sectionId)||sections[sections.length-1]?.id||sections[0]?.id;
     const file=d.filename?pdfFiles.get(d.filename):null;
     if(d.filename&&!file) missing.push(d.filename);
-    let pageCount=null,sourceBookmarks=[],error=null;
+    let pageCount=null,sourceBookmarks=[],error=null,_smd=null;
     if(file){
       try{
         const buf=await file.arrayBuffer();
         const pdf=await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true});
-        pageCount=pdf.getPageCount(); sourceBookmarks=getSourceBookmarks(pdf);
+        pageCount=pdf.getPageCount(); sourceBookmarks=getSourceBookmarks(pdf); _smd=window.ifyiReadDyi(pdf,file.name);
       }catch(e){ error='unreadable'; }
     }else if(d.filename){ error='missing'; }
     docs.push({id:nid,file,rawName:d.rawName,cleanTitle:d.cleanTitle,
       displayDate:d.displayDate,sortDate:d.sortDate?new Date(d.sortDate):null,
-      sectionId:nsid,pageCount,sourceBookmarks,error});
+      sectionId:nsid,pageCount,sourceBookmarks,error,dyi:_smd});
   }
   manualOrder.clear();
   for(const [osi,oids] of Object.entries(session.manualOrder||{})){
@@ -7687,8 +7745,6 @@ section[data-tool="application"]{
  <option value="dv">Domestic Violence Application</option>
  <option value="expert">Instructions to Expert (Application)</option>
  <option value="expert_appeal">Instructions to Expert (Appeal)</option>
- <option value="facebook_dyi">Facebook Download Your Information (Application)</option>
- <option value="facebook_dyi_appeal">Facebook Download Your Information (Appeal)</option>
  <option value="other">Other…</option>
  </select>
  </div>
@@ -7759,37 +7815,6 @@ section[data-tool="application"]{
  </div>
  </div>
  <input type="file" id="application-folderIn" webkitdirectory directory multiple style="display:none" onchange="application_handleFolderPick(Array.from(this.files));this.value=''">
-<style>
-section[data-tool="application"] .dyi-panel{border:1px solid var(--accent);border-radius:6px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:var(--surf)}
-section[data-tool="application"] .dyi-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
-section[data-tool="application"] .dyi-head b{color:var(--accent);font-size:.85rem}
-section[data-tool="application"] .dyi-head span{font-size:.7rem;color:var(--muted)}
-section[data-tool="application"] .dyi-help{font-size:.72rem;color:var(--dim);line-height:1.5;margin:0}
-section[data-tool="application"] .dyi-line{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-section[data-tool="application"] .dyi-line label{font-size:.65rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
-section[data-tool="application"] .dyi-panel input,section[data-tool="application"] .dyi-panel select,section[data-tool="application"] .dyi-panel textarea{background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);font-size:.78rem;padding:4px 6px;outline:none}
-section[data-tool="application"] .dyi-panel input:focus,section[data-tool="application"] .dyi-panel select:focus,section[data-tool="application"] .dyi-panel textarea:focus{border-color:var(--accent)}
-section[data-tool="application"] .dyi-panel textarea{width:100%;box-sizing:border-box;resize:vertical}
-section[data-tool="application"] .dyi-panel select{max-width:240px}
-section[data-tool="application"] .dyi-wide{flex:1;min-width:140px}
-section[data-tool="application"] .dyi-date{width:130px} section[data-tool="application"] .dyi-item{flex:1;min-width:160px}
-section[data-tool="application"] .dyi-issue{width:190px} section[data-tool="application"] .dyi-q{flex:1;min-width:150px}
-section[data-tool="application"] .dyi-p{font-size:.72rem;color:var(--muted)} section[data-tool="application"] .dyi-p input{width:52px}
-section[data-tool="application"] .dyi-row{border:1px solid var(--border);border-left:3px solid var(--green,#50fa7b);border-radius:5px;padding:7px 8px;display:flex;flex-direction:column;gap:6px}
-section[data-tool="application"] .dyi-row.dyi-warn{border-left-color:var(--hi,#ffb86c)}
-section[data-tool="application"] .dyi-no{min-width:18px;color:var(--accent)}
-section[data-tool="application"] .dyi-ctl{margin-left:auto;display:flex;gap:2px}
-section[data-tool="application"] .dyi-panel button{border:1px solid var(--border);border-radius:4px;background:transparent;color:var(--dim);font-size:.7rem;padding:3px 8px;cursor:pointer}
-section[data-tool="application"] .dyi-panel button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}
-section[data-tool="application"] .dyi-panel button:disabled{opacity:.3;cursor:default}
-section[data-tool="application"] .dyi-panel .dyi-main{background:var(--accent);border-color:var(--accent);color:var(--accent-btn-text);font-weight:700}
-section[data-tool="application"] .dyi-panel .dyi-main:hover:not(:disabled){color:var(--accent-btn-text);opacity:.88}
-section[data-tool="application"] .dyi-hits{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
-section[data-tool="application"] .dyi-panel .dyi-hit{border-radius:10px;font-size:.68rem}
-section[data-tool="application"] .dyi-panel .dyi-hit.on{border-color:var(--accent);color:var(--accent);font-weight:700}
-section[data-tool="application"] .dyi-note{font-size:.7rem;color:var(--muted)}
-</style>
- <div id="application-dyiPanel" class="dyi-panel" style="display:none"></div>
  <div id="application-groups" class="groups"></div>
  </div>
  </main>
@@ -7873,7 +7898,7 @@ section[data-tool="application"] .dyi-note{font-size:.7rem;color:var(--muted)}
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* GMIAU Appeal Header: copied from bundle-builder-appeal.html so the
-   (Appeal) variants of Instructions to Expert / Facebook DYI can render
+   (Appeal) variants of Instructions to Expert can render
    the canonical FtT / UT cover-page front matter. Keep in sync with the
    appeal source. */
 (function (global) {
@@ -8428,27 +8453,9 @@ const PROFORMA={
     'Previous Expert Reports',
     'Authorities',
   ],
-  facebook_dyi:[
-    'Schedule of Key Documents',
-    'Key Documents and Translations',
-    'Full Download Your Information File',
-  ],
-  // AAS (XX (PJAK) – DYI evidence) Iran [2026] UKUT 00499 (IAC): the
-  // schedule first (built from the panel above the documents), then the
-  // screenshots relied on with their translations, then the full file.
-  facebook_dyi_appeal:[
-    'Schedule of Key Documents',
-    'Key Documents and Translations',
-    'Full Download Your Information File',
-  ],
 };
 
 const KWS=[
-  // Facebook DYI (Appeal) sections. First, so a "Screenshot: comment" goes to
-  // the key documents rather than to the full file's comments. Types without
-  // these sections skip them.
-  {sname:'Key Documents and Translations', kw:['screenshot','translation','transcript','still from','key document']},
-  {sname:'Full Download Your Information File', kw:['profile','your posts','posts','comments','photos','videos','likes','reactions','friends','followers','messages','check-in','check ins','stories','your information']},
   {sname:'Authorities',               kw:['case law','authority','authorities','judgment','determination']},
   {sname:'Country Background Evidence',kw:['country','coi','country background','human rights']},
   {sname:'New Evidence',              kw:['statement','chronology','timeline','witness']},
@@ -8458,14 +8465,6 @@ const KWS=[
   {sname:'Evidence of Domestic Violence',kw:['police','court','injunction','restraining','assault','violence']},
   {sname:'Medical and Support Evidence',kw:['medical','gp','hospital','psychiatr','psycholog','support']},
   {sname:'Previous Expert Reports',   kw:['expert','report','medical report','psycholog']},
-  // Facebook Download Your Information: Comments listed before Likes and Reactions
-  // so "comments and reactions" filenames route to Comments.
-  {sname:'Profile Information',       kw:['profile information','profile','about you','your information','account information']},
-  {sname:'Comments',                  kw:['your comments','comments']},
-  {sname:'Your Posts, Check-ins, Photos and Videos',
-                                      kw:['your posts','check in','check ins','checkins','photos and videos','posts and stories','timeline','status update','album','stories','reels']},
-  {sname:'Likes and Reactions',       kw:['likes and reactions','liked pages','pages you like','reactions','likes']},
-  {sname:'Your Friends',              kw:['your friends','friend list','friends and followers','friend requests','friends','followers','connections']},
 ];
 
 // Register Application shipped defaults per sub-type. PROFORMA stores names
@@ -8565,7 +8564,7 @@ function categorise(title,rawName){
       const s=sections.find(s=>s.name===sname); if(s) return s.id;
     }
   }
-  return sections[sections.length-1]?.id??sections[0].id;
+  return (window.ifyiLastSection(sections)||sections[0]).id;
 }
 
 // ── File handling ────────────────────────────────────────────────────
@@ -8604,18 +8603,20 @@ async function handleFiles(files){
   const _P=window.ifyiProgress;
   if(_P) await _P.show('Reading files\u2026');
   let _readDone=0;
+  const _had=docs.length;
   const _hintRank=new Map();   // section id -> folder position, when folders carry 01 / A prefixes
   for(const file of pdfs){
     if(_P) await _P.span(0, 100, _readDone++, pdfs.length, 'Reading file');
     const stem=file.name.replace(/\.pdf$/i,'');
     const _stem=window.gmiauSplitFileNumber(stem).rest;   // "01 Witness Statement" is titled "Witness Statement"
     const {cleanTitle,sortDate,displayDate}=(window.ifyiOeEnabled&&window.ifyiOeEnabled())?window.ifyiOeParse(_stem):extractDate(_stem);
-    let pageCount=null,error=null,sourceBookmarks=[];
+    let pageCount=null,error=null,sourceBookmarks=[],_smd=null;
     try{
       const buf=await file.arrayBuffer();
       const pdf=await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true});
       pageCount=pdf.getPageCount();
       sourceBookmarks=getSourceBookmarks(pdf);
+      _smd=window.ifyiReadDyi(pdf,file.name);
     }catch(e){error='unreadable';}
     const _dm=(typeof window.ifyiResolveDocMeta==='function')?window.ifyiResolveDocMeta(file,categorise(cleanTitle,stem),displayDate,sortDate,sections,cleanTitle):{sectionId:categorise(cleanTitle,stem),displayDate,sortDate,cleanTitle};
     // Folder drop: a first-level subfolder name overrides keyword routing.
@@ -8633,8 +8634,15 @@ async function handleFiles(files){
       }
       if(file.ifyiSectionRank!=null && !_hintRank.has(_secId)) _hintRank.set(_secId,file.ifyiSectionRank);
     }
-    docs.push({id:uid(),file,rawName:stem,cleanTitle:_dm.cleanTitle,displayDate:_dm.displayDate,sortDate:_dm.sortDate,sectionId:_secId,pageCount,sourceBookmarks,error});
+    // A file made by the Social Media (DYI) tool goes to its own section, ahead
+    // of the keyword and folder rules. A Debundled file keeps its old place.
+    if(window.ifyiIsDyiMade(_smd)&&!file._ifyiMeta){
+      _secId=window.ifyiSocialSection(sections,uid,PAL[sections.length%PAL.length]);
+      _dm.cleanTitle=window.ifyiDyiTitle(_smd); _dm.displayDate=null; _dm.sortDate=null;
+    }
+    docs.push({id:uid(),file,rawName:stem,cleanTitle:_dm.cleanTitle,displayDate:_dm.displayDate,sortDate:_dm.sortDate,sectionId:_secId,pageCount,sourceBookmarks,error,dyi:_smd});
   }
+  window.ifyiOfferDyi(docs.slice(_had),sections,uid,PAL[sections.length%PAL.length]);
   window.gmiauOrderSectionsByRank(sections,_hintRank);
   if(_P) _P.done();
   renderAll(); clearStatus();
@@ -8716,7 +8724,7 @@ document.addEventListener('mousedown',()=>{ document.getElementById('application
 
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 
-function renderAll(){ renderSections(); renderGroups(); checkReady(); dyiRender(); }
+function renderAll(){ renderSections(); renderGroups(); checkReady(); }
 
 function renderSections(){
   const list=document.getElementById('application-secList');
@@ -9116,7 +9124,7 @@ async function buildCoverPages(pdfDoc,appealNo,appellant,indexSections){
   // rows + tramline. (Appeal) variants: full Appeal masthead via
   // GmiauAppealHeader (IN THE FIRST-TIER TRIBUNAL / Between: / Appellant
   // / AND / Respondent), with the case-type label as the index title.
-  const _isAppealVariant = (currentProforma === 'expert_appeal' || currentProforma === 'facebook_dyi_appeal');
+  const _isAppealVariant = (currentProforma === 'expert_appeal');
   const _opts = (typeof window !== 'undefined' && typeof window.ifyiBundleOptions === 'function')
     ? window.ifyiBundleOptions()
     : { applicationDependants:'', applicationHasDependants:false, anonymity:false, numberParties:false };
@@ -9552,343 +9560,11 @@ function buildPlan(ciPages){
 
 // ── Main build ───────────────────────────────────────────────────────
 
-// ── Facebook DYI: Schedule of Key Documents (RB 2026-12-15) ─────────────
-// AAS (XX (PJAK) – DYI evidence) Iran [2026] UKUT 00499 (IAC) at [35]: where
-// Facebook screenshots are relied on, a schedule cross-refers each one to the
-// relevant pages of the full DYI file. Both DYI types (the Social Media (DYI)
-// matter type, either cover). A row names
-// its documents by file name (document ids change when a session is
-// restored) plus a page within each; the build turns those into bundle page
-// numbers and links, and puts the schedule first, on landscape A4 at 12pt.
-var DYI_SCHED_SEC='Schedule of Key Documents';
-var dyiSched={account:'',downloaded:'',format:'',rows:[]};
-var dyiBusy=false;   // a search is running: the panel's buttons stay off
-function dyiActive(){ return /^facebook_dyi/.test(currentProforma); }
-function dyiIsSchedSec(s){ return !!s && String(s.name).trim().toLowerCase()===DYI_SCHED_SEC.toLowerCase(); }
-function dyiKeySec(){ return sections.find(s=>/key doc/i.test(s.name)&&!dyiIsSchedSec(s))||null; }
-function dyiDoc(name){ return name ? docs.find(d=>!d._synthetic&&!d.error&&d.file&&d.file.name===name)||null : null; }
-function dyiNewRow(o){
-  const r=Object.assign({id:uid(),date:'',item:'',shows:'',issue:'',q:''},o||{});
-  for(const k of ['key','trans','dyi']) r[k]=Object.assign({file:'',page:1},(o&&o[k])||{});
-  return r;
-}
-function dyiEscA(s){ return esc(String(s==null?'':s)).replace(/"/g,'&quot;'); }
-function dyiFullDocs(){
-  const ks=dyiKeySec();
-  return docs.filter(d=>!d._synthetic&&!d.error&&d.file&&(!ks||d.sectionId!==ks.id)
-    &&!dyiIsSchedSec(sections.find(s=>s.id===d.sectionId)));
-}
-
-// Dates: the row's date in the forms a DYI export prints them in, so a row
-// can find its own entry ("Mar 14, 2024" is Facebook's English HTML export).
-function dyiParseDate(s){
-  s=String(s||'').trim(); let m;
-  const MON=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
-  const mon=x=>MON.indexOf(String(x).slice(0,3).toLowerCase())+1;
-  const mk=(y,mo,d)=>(y>1990&&mo>=1&&mo<=12&&d>=1&&d<=31)?{y,m:mo,d}:null;
-  if((m=/^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,})\.?,?\s+(\d{4})/.exec(s))) return mk(+m[3],mon(m[2]),+m[1]);
-  if((m=/^([A-Za-z]{3,})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})/.exec(s))) return mk(+m[3],mon(m[1]),+m[2]);
-  if((m=/^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s))) return mk(+m[1],+m[2],+m[3]);
-  if((m=/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\b/.exec(s))) return mk(m[3].length===2?2000+(+m[3]):+m[3],+m[2],+m[1]);
-  return null;
-}
-function dyiDateVariants(s){
-  const p=dyiParseDate(s); if(!p) return [];
-  const L=['January','February','March','April','May','June','July','August','September','October','November','December'];
-  const S=L.map(x=>x.slice(0,3)), dd=String(p.d).padStart(2,'0'), mm=String(p.m).padStart(2,'0');
-  return [`${S[p.m-1]} ${p.d}, ${p.y}`,`${L[p.m-1]} ${p.d}, ${p.y}`,`${p.d} ${S[p.m-1]} ${p.y}`,
-          `${p.d} ${L[p.m-1]} ${p.y}`,`${dd}/${mm}/${p.y}`,`${p.y}-${mm}-${dd}`,`${dd}.${mm}.${p.y}`];
-}
-
-// Text of every page of a document, read once (pdf.js) and kept.
-var dyiTextCache=new Map();
-function dyiPages(doc){
-  const k=doc.file.name+'|'+doc.file.size;
-  if(!dyiTextCache.has(k)) dyiTextCache.set(k,(async()=>{
-    if(typeof pdfjsLib==='undefined') return [];
-    const jp=await pdfjsLib.getDocument({data:new Uint8Array(await doc.file.arrayBuffer())}).promise;
-    const out=[];
-    for(let i=1;i<=jp.numPages;i++){
-      const tc=await (await jp.getPage(i)).getTextContent();
-      out.push(tc.items.map(it=>it.str).join(' ').replace(/\s+/g,' '));
-    }
-    try{ jp.destroy(); }catch(_){}
-    return out;
-  })().catch(e=>{ console.warn('[bundle-builder] DYI text read failed',e); return []; }));
-  return dyiTextCache.get(k);
-}
-// Search the full DYI for the row's words, or else its date. The first match
-// is taken when the row has no DYI page yet, flagged for checking.
-async function dyiFind(row){
-  const terms=row.q.trim()?[row.q.trim()]:dyiDateVariants(row.date);
-  row._hits=[];
-  if(!terms.length){ row._note='Give the row a date, or type words to find'; return; }
-  const low=terms.map(t=>t.toLowerCase());
-  for(const d of dyiFullDocs()){
-    const pages=await dyiPages(d);
-    pages.forEach((t,i)=>{
-      const tl=t.toLowerCase(), hit=low.find(q=>tl.includes(q));
-      if(hit){ const at=tl.indexOf(hit); row._hits.push({file:d.file.name,page:i+1,title:d.cleanTitle||d.rawName,snip:t.slice(Math.max(0,at-60),at+120)}); }
-    });
-  }
-  if(!row._hits.length){ row._note='Not found in the full DYI: pick the document and page by hand'; return; }
-  row._note=`${row._hits.length} match${row._hits.length===1?'':'es'}`;
-  if(!dyiDoc(row.dyi.file)){
-    row.dyi={file:row._hits[0].file,page:row._hits[0].page};
-    row._note+=row._hits.length===1?' · linked: check it with View':' · first one linked: check it with View, or pick another';
-  }
-}
-// One row per key document that is not a translation, paired with the
-// translation straight after it; then each row looks for its entry by date.
-async function dyiFromKeyDocs(){
-  const ks=dyiKeySec();
-  if(!ks){ setStatus('Add a "Key Documents and Translations" section first','err'); return; }
-  const list=docsSortedForRender(ks.id).filter(d=>!d.error&&d.file);
-  const used=new Set(dyiSched.rows.flatMap(r=>[r.key.file,r.trans.file]).filter(Boolean));
-  const isTr=d=>/\b(translation|transcript)/i.test(d.cleanTitle||d.rawName||'');
-  const fresh=[];
-  for(let i=0;i<list.length;i++){
-    const d=list[i]; if(isTr(d)||used.has(d.file.name)) continue;
-    const nx=list[i+1], tr=(nx&&isTr(nx)&&!used.has(nx.file.name))?nx:null;
-    const item=String(d.cleanTitle||'').replace(/^(screenshot|still)s?\s*(from|of)?\s*[:\-–]?\s*/i,'').trim();
-    const row=dyiNewRow({date:d.displayDate||'',item,key:{file:d.file.name,page:1},trans:{file:tr?tr.file.name:'',page:1}});
-    dyiSched.rows.push(row); fresh.push(row);
-  }
-  if(!fresh.length){ setStatus('No new key documents: each one already has a row, or Key Documents is empty','err'); dyiRender(); return; }
-  setStatus('Finding each item in the full DYI…');
-  dyiBusy=true; dyiRender();
-  try{ for(const r of fresh) if(r.date) await dyiFind(r); }
-  finally{ dyiBusy=false; clearStatus(); dyiRender(); }
-}
-
-function dyiOpts(selected,list){
-  let h='<option value="">— none —</option>';
-  for(const s of sections){
-    const ds=list.filter(d=>d.sectionId===s.id); if(!ds.length) continue;
-    h+=`<optgroup label="${dyiEscA(s.name)}">`+ds.map(d=>`<option value="${dyiEscA(d.file.name)}"${d.file.name===selected?' selected':''}>${esc(String(d.cleanTitle||d.rawName))} (${d.pageCount||'?'} pp)</option>`).join('')+'</optgroup>';
-  }
-  if(selected&&!list.some(d=>d.file.name===selected)) h+=`<option value="${dyiEscA(selected)}" selected>⚠ not in this bundle: ${esc(selected)}</option>`;
-  return h;
-}
-function dyiRender(){
-  const host=document.getElementById('application-dyiPanel'); if(!host) return;
-  const bb=document.getElementById('application-buildBtn');
-  if(bb){ const want=dyiActive()?'Build Social Media (DYI) Bundle':'Build Application Bundle';
-    if(!bb.textContent.includes(want)) bb.innerHTML='▶ &nbsp;'+want; }
-  if(!dyiActive()){ host.style.display='none'; return; }
-  host.style.display='';
-  const all=docs.filter(d=>!d._synthetic&&!d.error&&d.file);
-  const ks=dyiKeySec(), keyDocs=ks?all.filter(d=>d.sectionId===ks.id):all, fullDocs=dyiFullDocs();
-  const pg=(r,k)=>{ const d=dyiDoc(r[k].file);
-    return `<span class="dyi-p">p.<input type="number" min="1"${d&&d.pageCount?` max="${d.pageCount}"`:''} value="${r[k].page||1}" data-r="${r.id}" data-f="${k}.page" title="Page within that document"></span>`
-      +(d?`<button type="button" class="dyi-mini" data-r="${r.id}" data-act="view" data-k="${k}" title="Open that page in a new tab">View</button>`:''); };
-  const rowsH=dyiSched.rows.map((r,i)=>{
-    const hits=(r._hits||[]).slice(0,10).map((h,j)=>`<button type="button" class="dyi-hit${h.file===r.dyi.file&&h.page===r.dyi.page?' on':''}" data-r="${r.id}" data-act="hit" data-j="${j}" title="${dyiEscA(h.snip)}">${esc(String(h.title))} p.${h.page}</button>`).join('');
-    const ok=!!dyiDoc(r.dyi.file);
-    return `<div class="dyi-row${ok?'':' dyi-warn'}">
-  <div class="dyi-line"><b class="dyi-no">${i+1}</b>
-    <input class="dyi-date" data-r="${r.id}" data-f="date" value="${dyiEscA(r.date)}" placeholder="Date: 14 March 2024">
-    <input class="dyi-item" data-r="${r.id}" data-f="item" value="${dyiEscA(r.item)}" placeholder="Item: Post, Comment, Photo album, Video, Profile…">
-    <input class="dyi-issue" data-r="${r.id}" data-f="issue" value="${dyiEscA(r.issue)}" placeholder="Disputed issue" list="application-dyiIssues">
-    <span class="dyi-ctl"><button type="button" data-r="${r.id}" data-act="up"${i?'':' disabled'} title="Move up">↑</button><button type="button" data-r="${r.id}" data-act="down"${i<dyiSched.rows.length-1?'':' disabled'} title="Move down">↓</button><button type="button" data-r="${r.id}" data-act="del" title="Remove this row">✕</button></span></div>
-  <textarea data-r="${r.id}" data-f="shows" rows="2" placeholder="What it shows, and why it matters">${esc(String(r.shows||''))}</textarea>
-  <div class="dyi-line"><label>Key document</label><select data-r="${r.id}" data-f="key.file">${dyiOpts(r.key.file,keyDocs)}</select>${pg(r,'key')}
-    <label>Translation</label><select data-r="${r.id}" data-f="trans.file">${dyiOpts(r.trans.file,keyDocs)}</select>${pg(r,'trans')}</div>
-  <div class="dyi-line"><label>Full DYI</label><select data-r="${r.id}" data-f="dyi.file">${dyiOpts(r.dyi.file,fullDocs)}</select>${pg(r,'dyi')}
-    <input class="dyi-q" data-r="${r.id}" data-f="q" value="${dyiEscA(r.q)}" placeholder="Words to find in the full DYI (blank: the date)"><button type="button" class="dyi-mini" data-r="${r.id}" data-act="find">⌕ Find</button></div>
-  ${(hits||r._note)?`<div class="dyi-hits">${hits}<span class="dyi-note">${esc(String(r._note||''))}</span></div>`:''}
-</div>`; }).join('');
-  const n=dyiSched.rows.length, linked=dyiSched.rows.filter(r=>dyiDoc(r.dyi.file)).length;
-  host.innerHTML=`<div class="dyi-head"><b>Schedule of Key Documents</b><span>AAS (XX (PJAK) – DYI evidence) Iran [2026] UKUT 00499 (IAC) at [35]</span></div>
-<p class="dyi-help">1. Drop the screenshots and translations (file names with “Screenshot” / “Translation”) and the full DYI files. 2. Press <b>Add rows from key documents</b>: each screenshot gets a row with its translation paired, and its entry in the full DYI is found by date and linked. 3. Check each link with <b>View</b>; if a match is wrong, pick another, or type words and press <b>Find</b>. The schedule goes first in the bundle, on landscape A4, with every page reference a working link.</p>
-<div class="dyi-line"><label>Account</label><input class="dyi-wide" data-f="account" value="${dyiEscA(dyiSched.account)}" placeholder="facebook.com/…">
-  <label>Downloaded</label><input class="dyi-wide" data-f="downloaded" value="${dyiEscA(dyiSched.downloaded)}" placeholder="date, and by whom">
-  <label>Format</label><input class="dyi-wide" data-f="format" value="${dyiEscA(dyiSched.format)}" placeholder="HTML, all time, unedited"></div>
-<div class="dyi-line"><button type="button" class="dyi-main" data-act="fromkey"${dyiBusy?' disabled':''}>＋ Add rows from key documents</button><button type="button" class="dyi-mini" data-act="add"${dyiBusy?' disabled':''}>＋ Blank row</button>${n?`<button type="button" class="dyi-mini" data-act="findall"${dyiBusy?' disabled':''}>⌕ Find all</button>`:''}<span class="dyi-note">${dyiBusy?'Finding each item in the full DYI…':n?`${n} row${n===1?'':'s'} · ${linked} linked to the full DYI`:'No rows yet'}</span></div>
-${rowsH}
-<datalist id="application-dyiIssues">${['Sur place activity','Risk on return','Perceived PJAK support','Genuineness of the account','Visibility to the authorities','Credibility'].map(x=>`<option value="${dyiEscA(x)}">`).join('')}</datalist>`;
-}
-(function dyiWire(){
-  const host=document.getElementById('application-dyiPanel'); if(!host) return;
-  const rowOf=el=>dyiSched.rows.find(r=>r.id===el.dataset.r);
-  const setF=el=>{
-    const f=el.dataset&&el.dataset.f; if(!f) return false;
-    const tgt=el.dataset.r?rowOf(el):dyiSched; if(!tgt) return false;
-    const [a,b]=f.split('.'); let v=el.value;
-    if(b==='page') v=Math.max(1,parseInt(v,10)||1);
-    if(b){ tgt[a][b]=v; if(b==='file') tgt[a].page=1; } else tgt[a]=v;
-    return true;
-  };
-  host.addEventListener('input',e=>{ if(e.target.tagName!=='SELECT') setF(e.target); });
-  host.addEventListener('change',e=>{ if(setF(e.target)&&e.target.tagName==='SELECT') dyiRender(); });
-  host.addEventListener('click',async e=>{
-    const b=e.target.closest('button[data-act]'); if(!b) return;
-    const act=b.dataset.act, rows=dyiSched.rows, r=b.dataset.r?rowOf(b):null;
-    if(act==='add'){ rows.push(dyiNewRow()); dyiRender(); return; }
-    if(act==='fromkey'){ b.disabled=true; await dyiFromKeyDocs(); return; }
-    if(dyiBusy) return;
-    if(act==='findall'){ dyiBusy=true; dyiRender(); setStatus('Finding each item in the full DYI…');
-      try{ for(const x of rows) await dyiFind(x); } finally{ dyiBusy=false; clearStatus(); dyiRender(); } return; }
-    if(!r) return;
-    if(act==='del'){ rows.splice(rows.indexOf(r),1); dyiRender(); }
-    else if(act==='up'||act==='down'){ const i=rows.indexOf(r), j=act==='up'?i-1:i+1; if(j>=0&&j<rows.length){ [rows[i],rows[j]]=[rows[j],rows[i]]; dyiRender(); } }
-    else if(act==='find'){ b.disabled=true; b.textContent='Finding…'; await dyiFind(r); dyiRender(); }
-    else if(act==='hit'){ const h=(r._hits||[])[+b.dataset.j]; if(h){ r.dyi={file:h.file,page:h.page}; r._note='Linked: check it with View'; dyiRender(); } }
-    else if(act==='view'){
-      const ref=r[b.dataset.k], d=dyiDoc(ref&&ref.file);
-      if(d){ const u=URL.createObjectURL(d.file); window.open(u+'#page='+(ref.page||1),'_blank'); setTimeout(()=>URL.revokeObjectURL(u),120000); }
-    }
-  });
-  // 'Other' returns from applyCaseType without a re-render, so hide the panel here too.
-  const ct=document.getElementById('application-iCaseType');
-  if(ct) ct.addEventListener('change',()=>setTimeout(dyiRender,0));
-})();
-
-// The schedule PDF. ref(fileName,page) → {idx, disp} (final page index and
-// printed page number) or null. Returns the bytes, the page count and the
-// links to add once the bundle exists: {page, rect, idx}.
-async function dyiRenderSchedule(ref){
-  const {PDFDocument}=PDFLib;
-  const pdf=await PDFDocument.create();
-  const {fR,fB}=await gmiauEmbedFontPair(pdf,pdfFont);
-  const W=A4H, H=A4W, M=MG, TOP=H-50, BOT=56, LH=16, PAD=5, S=SZ, bk=BK();
-  const cols=[26,92,0,120,118,64]; cols[2]=(W-2*M)-cols.reduce((a,b)=>a+b,0);
-  const xs=[M]; cols.forEach(w=>xs.push(xs[xs.length-1]+w));
-  const links=[];
-  let page=null, y=0;
-  const newPage=()=>{ page=pdf.addPage([W,H]); y=TOP; };
-  const T=(s,f,x,yy)=>page.drawText(s,{x,y:yy,font:f,size:S,color:bk});
-  const rule=(x1,y1,x2,y2)=>page.drawLine({start:{x:x1,y:y1},end:{x:x2,y:y2},thickness:.5,color:bk});
-  const flat=s=>String(s==null?'':s).replace(/\s+/g,' ').trim();
-  newPage();
-  const title='SCHEDULE OF KEY DOCUMENTS';
-  T(title,fB,(W-fB.widthOfTextAtSize(title,S))/2,y); y-=LD*1.6;
-  for(const ln of wrapText('Prepared following AAS (XX (PJAK) – DYI evidence) Iran [2026] UKUT 00499 (IAC) at [35]. These are the parts of the Download Your Information file the appellant relies on. Each is cross-referenced to its key document (screenshot, with any translation) and to the same entry in the full file. The rest of the full file is produced for completeness.',fR,S,W-2*M)){ T(ln,fR,M,y); y-=LD; }
-  y-=LD*0.4;
-  for(const [k,v] of [['Account',dyiSched.account],['Downloaded',dyiSched.downloaded],['Format',dyiSched.format]]){
-    if(!flat(v)) continue;
-    const lab=k+': ', lw=fB.widthOfTextAtSize(lab,S);
-    T(lab,fB,M,y);
-    wrapText(flat(v),fR,S,W-2*M-lw).forEach((ln,i)=>{ if(i) y-=LD; T(ln,fR,M+lw,y); });
-    y-=LD;
-  }
-  y-=LD*0.4;
-  const cellLines=(cell,w)=>{ const out=[];
-    for(const p of cell) wrapText(flat(p.t),p.f,S,w-2*PAD).forEach((l,i)=>out.push({t:l,f:p.f,link:i===0?p.link:null}));
-    return out; };
-  const layRow=cells=>{ const lines=cells.map((c,i)=>cellLines(c,cols[i]));
-    return {lines,h:Math.max(1,...lines.map(l=>l.length))*LH+2*PAD}; };
-  const putRow=({lines,h})=>{
-    const top=y, bot=y-h;
-    lines.forEach((ls,i)=>ls.forEach((l,j)=>{
-      const bx=xs[i]+PAD, by=top-PAD-S*0.85-j*LH;
-      if(l.t) T(l.t,l.f,bx,by);
-      if(l.link&&l.link.idx!=null){
-        const lw=l.f.widthOfTextAtSize(l.link.label,S), x0=bx+l.f.widthOfTextAtSize(l.t,S)-lw;
-        page.drawLine({start:{x:x0,y:by-1.5},end:{x:x0+lw,y:by-1.5},thickness:.5,color:bk});
-        links.push({page:pdf.getPageCount()-1,rect:[x0-1,by-3,x0+lw+1,by+S],idx:l.link.idx});
-      }
-    }));
-    rule(xs[0],top,xs[xs.length-1],top); rule(xs[0],bot,xs[xs.length-1],bot);
-    xs.forEach(x=>rule(x,top,x,bot));
-    y=bot;
-  };
-  const head=layRow(['No','Date','Item and what it shows','Disputed issue','Key document','Full DYI'].map(t=>[{t,f:fB}]));
-  if(y-head.h-LH*3<BOT) newPage();
-  putRow(head);
-  const cite=(label,x)=>x?{t:`${label}p.${x.disp}`,f:fR,link:{idx:x.idx,label:`p.${x.disp}`}}:null;
-  dyiSched.rows.forEach((r,i)=>{
-    const k=ref(r.key.file,r.key.page), t=ref(r.trans.file,r.trans.page), d=ref(r.dyi.file,r.dyi.page);
-    const kc=[cite('Screenshot ',k),cite('Translation ',t)].filter(Boolean);
-    const ic=[]; if(flat(r.item)) ic.push({t:r.item,f:fB}); if(flat(r.shows)) ic.push({t:r.shows,f:fR});
-    const row=layRow([[{t:String(i+1),f:fR}],[{t:flat(r.date)||'—',f:fR}],ic.length?ic:[{t:'',f:fR}],
-      [{t:flat(r.issue),f:fR}],kc.length?kc:[{t:'—',f:fR}],[d?cite('',d):{t:'—',f:fR}]]);
-    if(y-row.h<BOT){ newPage(); putRow(head); }
-    putRow(row);
-  });
-  return {bytes:await pdf.save(),pageCount:pdf.getPageCount(),links};
-}
-// Before the build: a stand-in schedule (same layout, page numbers not yet
-// known) as a synthetic first document, so the plan counts its pages.
-async function dyiPrepareBuild(){
-  if(!dyiActive()||!dyiSched.rows.length) return null;
-  const noDyi=dyiSched.rows.filter(r=>!dyiDoc(r.dyi.file)).length;
-  if(noDyi&&!confirm(`${noDyi} schedule row${noDyi===1?' has':'s have'} no page in the full DYI, so ${noDyi===1?'it is':'they are'} not cross-referenced as AAS at [35] expects. Build anyway?`)) return 'stop';
-  try{
-    let sec=sections.find(dyiIsSchedSec);
-    if(!sec){ sec={id:uid(),name:DYI_SCHED_SEC,colour:PAL[0],sortMode:'upload'}; sections.unshift(sec); }
-    const first=await dyiRenderSchedule((name)=>dyiDoc(name)?{disp:8888,idx:null}:null);
-    const file=new File([first.bytes],'Schedule of Key Documents.pdf',{type:'application/pdf'});
-    const doc={id:uid(),file,rawName:DYI_SCHED_SEC,cleanTitle:DYI_SCHED_SEC,displayDate:null,sortDate:null,
-               sectionId:sec.id,pageCount:first.pageCount,sourceBookmarks:[],error:null,_synthetic:true};
-    docs.push(doc);
-    return {doc,links:[],startIdx:0};
-  }catch(e){
-    console.warn('[bundle-builder] DYI schedule skipped',e);
-    setStatus('The Schedule of Key Documents could not be made: '+e.message,'err');
-    return 'stop';
-  }
-}
-// Once the cover/index size is known: the real schedule, with bundle page
-// numbers. Lays the index out again if the schedule changed length.
-async function dyiFinalise(st,loaded,ciPages,appealNo,appellant){
-  const {PDFDocument}=PDFLib;
-  const fromCover=(typeof window.ifyiPaginateFromCover==='function')&&window.ifyiPaginateFromCover();
-  for(let pass=0;pass<3;pass++){
-    const {docOrder}=buildPlan(ciPages);
-    const at=new Map(docOrder.map(o=>[o.doc.id,o.pageIdx]));
-    const ref=(name,page)=>{
-      const d=dyiDoc(name); if(!d||!at.has(d.id)) return null;
-      const idx=at.get(d.id)+Math.min(Math.max(1,page|0),d.pageCount||1)-1;
-      return {idx,disp:fromCover?idx+1:idx-ciPages+1};
-    };
-    const out=await dyiRenderSchedule(ref);
-    st.links=out.links; st.startIdx=at.get(st.doc.id);
-    if(out.pageCount===st.doc.pageCount){
-      st.doc.file=new File([out.bytes],st.doc.file.name,{type:'application/pdf'});
-      loaded.set(st.doc.id,await PDFDocument.load(out.bytes));
-      return ciPages;
-    }
-    st.doc.pageCount=out.pageCount;
-    for(let k=0;k<2;k++){
-      const {indexSections}=buildPlan(ciPages);
-      const t=await PDFDocument.create();
-      const {numPages}=await buildCoverPages(t,appealNo,appellant,indexSections);
-      if(numPages===ciPages) break;
-      ciPages=numPages;
-    }
-  }
-  throw new Error('the Schedule of Key Documents would not settle on a page count');
-}
-// After the merge: the schedule's page references become links. Its pages
-// are landscape A4 placed 1:1, so the rectangles need no mapping.
-function dyiAddLinks(st,finalDoc){
-  const {PDFName,PDFArray}=PDFLib, ctx=finalDoc.context;
-  for(const l of st.links){
-    if(l.idx==null) continue;
-    const pg=finalDoc.getPage(st.startIdx+l.page), tg=finalDoc.getPage(l.idx);
-    const ref=ctx.register(ctx.obj({Type:'Annot',Subtype:'Link',Rect:l.rect,Border:[0,0,0],
-      A:{Type:'Action',S:'GoTo',D:ctx.obj([tg.ref,PDFName.of('XYZ'),null,null,null])}}));
-    const cur=pg.node.lookup(PDFName.of('Annots'));
-    if(cur instanceof PDFArray) cur.push(ref); else pg.node.set(PDFName.of('Annots'),ctx.obj([ref]));
-  }
-}
-function dyiSessionOut(){
-  return {account:dyiSched.account,downloaded:dyiSched.downloaded,format:dyiSched.format,
-          rows:dyiSched.rows.map(r=>({date:r.date,item:r.item,shows:r.shows,issue:r.issue,q:r.q,key:r.key,trans:r.trans,dyi:r.dyi}))};
-}
-function dyiSessionIn(o){
-  o=o||{};
-  dyiSched={account:o.account||'',downloaded:o.downloaded||'',format:o.format||'',rows:(o.rows||[]).map(r=>dyiNewRow(r))};
-}
-
 async function buildBundle(){
+  if(!window.ifyiDyiCheck(docs)) return;
   const {PDFDocument}=PDFLib;
   const appealNo=document.getElementById('application-iAppeal').value.trim();
   const appellant=document.getElementById('application-iAppellant').value.trim();
-  // Facebook DYI (Appeal): the Schedule of Key Documents joins as a synthetic first document.
-  const _dyi=await dyiPrepareBuild();
-  if(_dyi==='stop') return;
   const validDocs=docs.filter(d=>!d.error);
   if(!validDocs.length){ docs=docs.filter(d=>!d._synthetic); return; }
   document.getElementById('application-buildBtn').disabled=true;
@@ -9906,7 +9582,7 @@ async function buildBundle(){
       doc._clashBoxes = null;
       try{
         if(typeof window.ifyiNativeNumberMode==='function' && window.ifyiNativeNumberMode()!=='off'){
-          doc._clashBoxes = await ifyiDetectClashBoxes(buf);
+          if(!window.ifyiIsDyiMade(doc.dyi)) doc._clashBoxes = await ifyiDetectClashBoxes(buf);   // leave DYI-001 numbers alone
         }
       }catch(e){ /* best-effort */ }
     }
@@ -9928,8 +9604,6 @@ async function buildBundle(){
       if(numPages===ciPages) break;
       ciPages=numPages;
     }
-
-    if(_dyi){ setStatus('Writing the Schedule of Key Documents…'); ciPages=await dyiFinalise(_dyi,loaded,ciPages,appealNo,appellant); }
 
     setStatus('Merging pages…');
     if(_P) await _P.set(6, 'Merging pages\u2026');
@@ -10019,7 +9693,6 @@ async function buildBundle(){
       curItems.push({title:bmTitle,pageIdx,sourceBookmarks:doc.sourceBookmarks||[]});
     }
     if(curSec!==null) bmPlan.push({sectionName:curSecDisplay||curSec,sectionPageIdx:curSecPg,items:curItems});
-    if(_dyi) dyiAddLinks(_dyi,finalDoc);
 
     if(document.getElementById('application-iPaginate')?.checked!==false){
       if(_P) await _P.set(70, 'Adding page numbers\u2026');
@@ -10117,6 +9790,7 @@ async function buildBundle(){
 async function _applySession(session, pdfFiles){
   // Restore form fields
   const f=session.fields||{};
+  if(ifyiIsOldDyi(f.caseType)) throw new Error(IFYI_OLD_DYI);
   if(f.caseType&&document.getElementById('application-iCaseType')){
     document.getElementById('application-iCaseType').value=f.caseType;
     if(typeof applyCaseType==='function') applyCaseType(f.caseType);
@@ -10139,24 +9813,23 @@ async function _applySession(session, pdfFiles){
     const nsid=secIdMap.get(d.sectionId)||sections[sections.length-1]?.id||sections[0]?.id;
     const file=d.filename?pdfFiles.get(d.filename):null;
     if(d.filename&&!file) missing.push(d.filename);
-    let pageCount=null,sourceBookmarks=[],error=null;
+    let pageCount=null,sourceBookmarks=[],error=null,_smd=null;
     if(file){
       try{
         const buf=await file.arrayBuffer();
         const pdf=await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true});
-        pageCount=pdf.getPageCount(); sourceBookmarks=getSourceBookmarks(pdf);
+        pageCount=pdf.getPageCount(); sourceBookmarks=getSourceBookmarks(pdf); _smd=window.ifyiReadDyi(pdf,file.name);
       }catch(e){ error='unreadable'; }
     }else if(d.filename){ error='missing'; }
     docs.push({id:nid,file,rawName:d.rawName,cleanTitle:d.cleanTitle,
       displayDate:d.displayDate,sortDate:d.sortDate?new Date(d.sortDate):null,
-      sectionId:nsid,pageCount,sourceBookmarks,error});
+      sectionId:nsid,pageCount,sourceBookmarks,error,dyi:_smd});
   }
   manualOrder.clear();
   for(const [osi,oids] of Object.entries(session.manualOrder||{})){
     const nsi=secIdMap.get(osi); if(!nsi) continue;
     manualOrder.set(nsi,oids.map(id=>docIdMap.get(id)).filter(Boolean));
   }
-  dyiSessionIn(session.dyiSchedule);
   renderAll();
   return missing;
 }
@@ -10222,7 +9895,6 @@ function _buildSessionObject(){
       sectionId:d.sectionId,filename:d.file?.name||null,
     })),
     manualOrder:moObj,
-    dyiSchedule:dyiSessionOut(),
   };
 }
 
@@ -10983,7 +10655,7 @@ function categorise(title){
       const s=sections.find(s=>s.name===sname); if(s) return s.id;
     }
   }
-  return sections[sections.length-1]?.id??sections[0].id;
+  return (window.ifyiLastSection(sections)||sections[0]).id;
 }
 
 // ── File handling ────────────────────────────────────────────────────
@@ -11022,18 +10694,20 @@ async function handleFiles(files){
   const _P=window.ifyiProgress;
   if(_P) await _P.show('Reading files\u2026');
   let _readDone=0;
+  const _had=docs.length;
   const _hintRank=new Map();   // section id -> folder position, when folders carry 01 / A prefixes
   for(const file of pdfs){
     if(_P) await _P.span(0, 100, _readDone++, pdfs.length, 'Reading file');
     const stem=file.name.replace(/\.pdf$/i,'');
     const _stem=window.gmiauSplitFileNumber(stem).rest;   // "01 Witness Statement" is titled "Witness Statement"
     const {cleanTitle,sortDate,displayDate}=(window.ifyiOeEnabled&&window.ifyiOeEnabled())?window.ifyiOeParse(_stem):extractDate(_stem);
-    let pageCount=null,error=null,sourceBookmarks=[];
+    let pageCount=null,error=null,sourceBookmarks=[],_smd=null;
     try{
       const buf=await file.arrayBuffer();
       const pdf=await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true});
       pageCount=pdf.getPageCount();
       sourceBookmarks=getSourceBookmarks(pdf);
+      _smd=window.ifyiReadDyi(pdf,file.name);
     }catch(e){error='unreadable';}
     const _dm=(typeof window.ifyiResolveDocMeta==='function')?window.ifyiResolveDocMeta(file,categorise(cleanTitle),displayDate,sortDate,sections,cleanTitle):{sectionId:categorise(cleanTitle),displayDate,sortDate,cleanTitle};
     // Folder drop: a first-level subfolder name overrides keyword routing.
@@ -11051,8 +10725,15 @@ async function handleFiles(files){
       }
       if(file.ifyiSectionRank!=null && !_hintRank.has(_secId)) _hintRank.set(_secId,file.ifyiSectionRank);
     }
-    docs.push({id:uid(),file,rawName:stem,cleanTitle:_dm.cleanTitle,displayDate:_dm.displayDate,sortDate:_dm.sortDate,sectionId:_secId,pageCount,sourceBookmarks,error});
+    // A file made by the Social Media (DYI) tool goes to its own section, ahead
+    // of the keyword and folder rules. A Debundled file keeps its old place.
+    if(window.ifyiIsDyiMade(_smd)&&!file._ifyiMeta){
+      _secId=window.ifyiSocialSection(sections,uid,PAL[sections.length%PAL.length]);
+      _dm.cleanTitle=window.ifyiDyiTitle(_smd); _dm.displayDate=null; _dm.sortDate=null;
+    }
+    docs.push({id:uid(),file,rawName:stem,cleanTitle:_dm.cleanTitle,displayDate:_dm.displayDate,sortDate:_dm.sortDate,sectionId:_secId,pageCount,sourceBookmarks,error,dyi:_smd});
   }
+  window.ifyiOfferDyi(docs.slice(_had),sections,uid,PAL[sections.length%PAL.length]);
   window.gmiauOrderSectionsByRank(sections,_hintRank);
   if(_P) _P.done();
   renderAll(); clearStatus();
@@ -12201,6 +11882,7 @@ function buildPlan(ciPages){
 // ── Main build ───────────────────────────────────────────────────────
 
 async function buildBundle(){
+  if(!window.ifyiDyiCheck(docs)) return;
   const {PDFDocument}=PDFLib;
   const appealNo=document.getElementById('jr-iAppeal').value.trim();
   const appellant=document.getElementById('jr-iAppellant').value.trim();
@@ -12222,7 +11904,7 @@ async function buildBundle(){
       doc._clashBoxes = null;
       try{
         if(typeof window.ifyiNativeNumberMode==='function' && window.ifyiNativeNumberMode()!=='off'){
-          doc._clashBoxes = await ifyiDetectClashBoxes(buf);
+          if(!window.ifyiIsDyiMade(doc.dyi)) doc._clashBoxes = await ifyiDetectClashBoxes(buf);   // leave DYI-001 numbers alone
         }
       }catch(e){ /* best-effort */ }
     }
@@ -12471,17 +12153,17 @@ async function _applySession(session, pdfFiles){
     const nsid=secIdMap.get(d.sectionId)||sections[sections.length-1]?.id||sections[0]?.id;
     const file=d.filename?pdfFiles.get(d.filename):null;
     if(d.filename&&!file) missing.push(d.filename);
-    let pageCount=null,sourceBookmarks=[],error=null;
+    let pageCount=null,sourceBookmarks=[],error=null,_smd=null;
     if(file){
       try{
         const buf=await file.arrayBuffer();
         const pdf=await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true});
-        pageCount=pdf.getPageCount(); sourceBookmarks=getSourceBookmarks(pdf);
+        pageCount=pdf.getPageCount(); sourceBookmarks=getSourceBookmarks(pdf); _smd=window.ifyiReadDyi(pdf,file.name);
       }catch(e){ error='unreadable'; }
     }else if(d.filename){ error='missing'; }
     docs.push({id:nid,file,rawName:d.rawName,cleanTitle:d.cleanTitle,
       displayDate:d.displayDate,sortDate:d.sortDate?new Date(d.sortDate):null,
-      sectionId:nsid,pageCount,sourceBookmarks,error});
+      sectionId:nsid,pageCount,sourceBookmarks,error,dyi:_smd});
   }
   manualOrder.clear();
   for(const [osi,oids] of Object.entries(session.manualOrder||{})){
@@ -13387,7 +13069,7 @@ function categorise(title){
   // else the last section in the list.
   const unassigned = sections.find(s => s.name === 'Unassigned');
   if (unassigned) return unassigned.id;
-  return sections[sections.length-1]?.id??sections[0].id;
+  return (window.ifyiLastSection(sections)||sections[0]).id;
 }
 
 // ── File handling ────────────────────────────────────────────────────
@@ -13426,18 +13108,20 @@ async function handleFiles(files){
   const _P=window.ifyiProgress;
   if(_P) await _P.show('Reading files\u2026');
   let _readDone=0;
+  const _had=docs.length;
   const _hintRank=new Map();   // section id -> folder position, when folders carry 01 / A prefixes
   for(const file of pdfs){
     if(_P) await _P.span(0, 100, _readDone++, pdfs.length, 'Reading file');
     const stem=file.name.replace(/\.pdf$/i,'');
     const _stem=window.gmiauSplitFileNumber(stem).rest;   // "01 Witness Statement" is titled "Witness Statement"
     const {cleanTitle,sortDate,displayDate}=(window.ifyiOeEnabled&&window.ifyiOeEnabled())?window.ifyiOeParse(_stem):extractDate(_stem);
-    let pageCount=null,error=null,sourceBookmarks=[];
+    let pageCount=null,error=null,sourceBookmarks=[],_smd=null;
     try{
       const buf=await file.arrayBuffer();
       const pdf=await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true});
       pageCount=pdf.getPageCount();
       sourceBookmarks=getSourceBookmarks(pdf);
+      _smd=window.ifyiReadDyi(pdf,file.name);
     }catch(e){error='unreadable';}
     const _dm=(typeof window.ifyiResolveDocMeta==='function')?window.ifyiResolveDocMeta(file,categorise(cleanTitle),displayDate,sortDate,sections,cleanTitle):{sectionId:categorise(cleanTitle),displayDate,sortDate,cleanTitle};
     // Folder drop: a first-level subfolder name overrides keyword routing.
@@ -13455,8 +13139,15 @@ async function handleFiles(files){
       }
       if(file.ifyiSectionRank!=null && !_hintRank.has(_secId)) _hintRank.set(_secId,file.ifyiSectionRank);
     }
-    docs.push({id:uid(),file,rawName:stem,cleanTitle:_dm.cleanTitle,displayDate:_dm.displayDate,sortDate:_dm.sortDate,sectionId:_secId,pageCount,sourceBookmarks,error});
+    // A file made by the Social Media (DYI) tool goes to its own section, ahead
+    // of the keyword and folder rules. A Debundled file keeps its old place.
+    if(window.ifyiIsDyiMade(_smd)&&!file._ifyiMeta){
+      _secId=window.ifyiSocialSection(sections,uid,PAL[sections.length%PAL.length]);
+      _dm.cleanTitle=window.ifyiDyiTitle(_smd); _dm.displayDate=null; _dm.sortDate=null;
+    }
+    docs.push({id:uid(),file,rawName:stem,cleanTitle:_dm.cleanTitle,displayDate:_dm.displayDate,sortDate:_dm.sortDate,sectionId:_secId,pageCount,sourceBookmarks,error,dyi:_smd});
   }
+  window.ifyiOfferDyi(docs.slice(_had),sections,uid,PAL[sections.length%PAL.length]);
   window.gmiauOrderSectionsByRank(sections,_hintRank);
   if(_P) _P.done();
   renderAll(); clearStatus();
@@ -14304,6 +13995,7 @@ async function getPartBPlaceholder(){
 }
 
 async function buildBundle(){
+  if(!window.ifyiDyiCheck(docs)) return;
   const {PDFDocument}=PDFLib;
   const appealNo=document.getElementById('custom-iAppeal').value.trim();
   const appellant=document.getElementById('custom-iAppellant').value.trim();
@@ -14324,7 +14016,7 @@ async function buildBundle(){
       doc._clashBoxes = null;
       try{
         if(typeof window.ifyiNativeNumberMode==='function' && window.ifyiNativeNumberMode()!=='off'){
-          doc._clashBoxes = await ifyiDetectClashBoxes(buf);
+          if(!window.ifyiIsDyiMade(doc.dyi)) doc._clashBoxes = await ifyiDetectClashBoxes(buf);   // leave DYI-001 numbers alone
         }
       }catch(e){ /* best-effort */ }
     }
@@ -14557,17 +14249,17 @@ async function _applySession(session, pdfFiles){
     const nsid=secIdMap.get(d.sectionId)||sections[sections.length-1]?.id||sections[0]?.id;
     const file=d.filename?pdfFiles.get(d.filename):null;
     if(d.filename&&!file) missing.push(d.filename);
-    let pageCount=null,sourceBookmarks=[],error=null;
+    let pageCount=null,sourceBookmarks=[],error=null,_smd=null;
     if(file){
       try{
         const buf=await file.arrayBuffer();
         const pdf=await PDFLib.PDFDocument.load(buf,{ignoreEncryption:true});
-        pageCount=pdf.getPageCount(); sourceBookmarks=getSourceBookmarks(pdf);
+        pageCount=pdf.getPageCount(); sourceBookmarks=getSourceBookmarks(pdf); _smd=window.ifyiReadDyi(pdf,file.name);
       }catch(e){ error='unreadable'; }
     }else if(d.filename){ error='missing'; }
     docs.push({id:nid,file,rawName:d.rawName,cleanTitle:d.cleanTitle,
       displayDate:d.displayDate,sortDate:d.sortDate?new Date(d.sortDate):null,
-      sectionId:nsid,pageCount,sourceBookmarks,error});
+      sectionId:nsid,pageCount,sourceBookmarks,error,dyi:_smd});
   }
   manualOrder.clear();
   for(const [osi,oids] of Object.entries(session.manualOrder||{})){
@@ -15198,7 +14890,6 @@ window.gmiauBundleNameSlug = function(){
     const mt = (typeof shared === 'object' && shared) ? shared.matterType : null;
     tab = mt === 'judicial_review' ? 'jr'
         : mt === 'application'     ? 'application'
-        : mt === 'social_media'    ? 'application'
         : mt === 'appeal'          ? 'appeal'
         : mt === 'custom'          ? 'custom'
         : tab;
@@ -15498,8 +15189,6 @@ const BUNDLE_PROFORMA_LABELS = [
   ['application_dv',                   'Application: Domestic Violence'],
   ['application_expert',               'Application: Instructions to Expert (Application)'],
   ['application_expert_appeal',        'Application: Instructions to Expert (Appeal)'],
-  ['application_facebook_dyi',         'Social Media (DYI): Application cover'],
-  ['application_facebook_dyi_appeal',  'Social Media (DYI): Appeal cover'],
   ['jr_admin',                         'Judicial Review: Administrative Court'],
   ['jr_utiac',                         'Judicial Review: Upper Tribunal (UTIAC)'],
 ];
@@ -16109,7 +15798,7 @@ function _drawCoverMastheadPdfLib({ drawL, drawR, fR, fB, FS, mX, L, isJR, isUT,
   }
   return y;
 }
-const shared = { gmiau:'', matter:'', name:'', preparer:'', matterType:'', respondent:'', jrCourt:'', bundleTitle:'', jrMatterLine:'auto', jrMatterLineOther:'', jrPartyList:'classic', jrLitigationFriend:'', jrHeadingUppercase:false, appealBundleType:'ftt', applicationCaseType:'further_submissions', applicationCoverTitle:'', applicationPaginate:true, paginateFromCover:false, pageNumCoverStamp:'all', applicationDependants:'', applicationHasDependants:false, socialCover:'appeal', jrDefendant:'The Secretary of State for the Home Department', anonymity:'none', numberParties:false, confidentialHeader:false, draftWatermark:false, indexOnlyPdf:true, lockEnabled:false, lockUserPassword:'', lockOwnerPassword:'', customMasthead: _emptyCustomMasthead() };
+const shared = { gmiau:'', matter:'', name:'', preparer:'', matterType:'', respondent:'', jrCourt:'', bundleTitle:'', jrMatterLine:'auto', jrMatterLineOther:'', jrPartyList:'classic', jrLitigationFriend:'', jrHeadingUppercase:false, appealBundleType:'ftt', applicationCaseType:'further_submissions', applicationCoverTitle:'', applicationPaginate:true, paginateFromCover:false, pageNumCoverStamp:'all', applicationDependants:'', applicationHasDependants:false, jrDefendant:'The Secretary of State for the Home Department', anonymity:'none', numberParties:false, confidentialHeader:false, draftWatermark:false, indexOnlyPdf:true, lockEnabled:false, lockUserPassword:'', lockOwnerPassword:'', customMasthead: _emptyCustomMasthead() };
 // Translate any anonymity input into the tri-state vocabulary.
 // Legacy boolean from earlier shells: true → 'requested', false → 'none'.
 const _ANON_VALID = new Set(['none', 'requested', 'made']);
@@ -16315,8 +16004,7 @@ function pushShared(frame, tool){
   // Inlined tabs have namespaced IDs (e.g. documents-typeAppeal); iframed
   // tools have un-namespaced IDs in their own document.
   const _resolveId = (baseId) => tool.inlined ? `${tool.id}-${baseId}` : baseId;
-  const _mtPush = shared.matterType === 'social_media'
-    ? (shared.socialCover === 'application' ? 'application' : 'appeal') : shared.matterType;
+  const _mtPush = shared.matterType;
   if (_mtPush === 'appeal' || _mtPush === 'application' || _mtPush === 'judicial_review'){
     const btnId = _mtPush === 'appeal' ? 'typeAppeal'
                 : _mtPush === 'application' ? 'typeApplication'
@@ -16522,35 +16210,33 @@ const mAppealBtn = document.getElementById('matterAppeal');
 const mApplBtn   = document.getElementById('matterApplication');
 const mJRBtn     = document.getElementById('matterJR');
 const mCustomBtn = document.getElementById('matterCustom');
-const mSocialBtn = document.getElementById('matterSocial');
-// Social Media (DYI) is not a tab of its own: it is the Application tab set to
-// the DYI type, its cover chosen by shared.socialCover (RB 2026-12-15).
-function _socialCaseType(){ return shared.socialCover === 'application' ? 'facebook_dyi' : 'facebook_dyi_appeal'; }
-const _isDyiCaseType = ct => /^facebook_dyi/.test(String(ct || ''));
+// Social Media (DYI) left for its own tool (RB 2026-12-18). Saved settings that
+// still name it become an ordinary application.
+function _retireDyiMode(){
+  if (shared.matterType === 'social_media') shared.matterType = 'application';
+  if (ifyiIsOldDyi(shared.applicationCaseType)) shared.applicationCaseType = 'further_submissions';
+}
 // JR-court sub-toggle removed from the Matter section, its canonical home
 // is now the `cd-jr-court` toggle inside Bundle Options (Stage 4c). The
 // per-tool tabs each have their own JR-court toggle, kept in sync via
 // pushShared() reading shared.jrCourt.
-const VALID_MATTER_TYPES = new Set(['appeal', 'application', 'judicial_review', 'social_media', 'custom']);
+const VALID_MATTER_TYPES = new Set(['appeal', 'application', 'judicial_review', 'custom']);
 // Containers for JR-only fields (respondent only, JR-court field deleted).
 const cdRespondentField = document.getElementById('cd-respondent-field');
 const cdMatterRefLabel  = document.getElementById('cd-matter-ref-label');
 function _renderMatterToggle(){
+  _retireDyiMode();
   const cur = VALID_MATTER_TYPES.has(shared.matterType) ? shared.matterType : 'appeal';
   mAppealBtn.classList.toggle('active', cur === 'appeal');
   mApplBtn  .classList.toggle('active', cur === 'application');
   mJRBtn    .classList.toggle('active', cur === 'judicial_review');
   if (mCustomBtn) mCustomBtn.classList.toggle('active', cur === 'custom');
-  if (mSocialBtn) mSocialBtn.classList.toggle('active', cur === 'social_media');
-  for (const b of document.querySelectorAll('#cd-social-cover .matter-btn'))
-    b.classList.toggle('active', b.dataset.val === (shared.socialCover === 'application' ? 'application' : 'appeal'));
   // Respondent shown for Appeal + JR (both have a respondent, usually SSHD).
   // Hidden for Application (no formal respondent, HO is the decider) and
   // for Custom (the caseworker drives the masthead via customMasthead's
   // respondentLabel).
   if (cdMatterRefLabel)  cdMatterRefLabel.textContent =
     cur === 'application'     ? 'Application reference' :
-    cur === 'social_media'    ? (shared.socialCover === 'application' ? 'Application reference' : 'Appeal reference') :
     cur === 'judicial_review' ? 'Court reference'       :
     cur === 'custom'          ? 'Reference'             : 'Appeal reference';
   // For JR, the case number is often unknown when the permission bundle
@@ -16642,10 +16328,6 @@ function _setMatterType(type){
   const t = VALID_MATTER_TYPES.has(type) ? type : 'appeal';
   const changed = shared.matterType !== t;
   shared.matterType = t;
-  // Social Media (DYI) drives the Application tab's type; leaving it for
-  // Application puts back an ordinary application type.
-  if (t === 'social_media') shared.applicationCaseType = _socialCaseType();
-  else if (t === 'application' && _isDyiCaseType(shared.applicationCaseType)) shared.applicationCaseType = 'further_submissions';
   { const _ct = document.getElementById('cd-application-case-type');
     if (_ct && t === 'application') _ct.value = shared.applicationCaseType; }
   // A new matter type starts from its own default title (RB 2026-09-26).
@@ -16687,10 +16369,6 @@ window.ifyiApplyBundleCaseMeta = function(meta){
     console.warn('Debundle: this build cannot represent ' + _cdSkipped.length
       + ' case detail(s) carried by the bundle: ' + _cdSkipped.join(', '));
   let mt = tab === 'jr' ? 'judicial_review' : tab;
-  if (tab === 'application' && _isDyiCaseType(meta.applicationCaseType)){
-    mt = 'social_media';
-    shared.socialCover = meta.applicationCaseType === 'facebook_dyi' ? 'application' : 'appeal';
-  }
   if (VALID_MATTER_TYPES.has(mt)) shared.matterType = mt;
   if (tab === 'appeal' && (meta.appealBundleType === 'ftt' || meta.appealBundleType === 'ut'))
     shared.appealBundleType = meta.appealBundleType;
@@ -16698,6 +16376,7 @@ window.ifyiApplyBundleCaseMeta = function(meta){
     shared.applicationCaseType = meta.applicationCaseType;
   if (tab === 'jr' && (meta.jrCourt === 'ut' || meta.jrCourt === 'admin'))
     shared.jrCourt = meta.jrCourt;
+  _retireDyiMode();
   saveShared();
   if (typeof _renderMatterToggle === 'function') _renderMatterToggle();
   if (typeof _restoreSharedAndUi === 'function') _restoreSharedAndUi();
@@ -16714,17 +16393,6 @@ mAppealBtn.addEventListener('click', () => _setMatterType('appeal'));
 mApplBtn  .addEventListener('click', () => _setMatterType('application'));
 mJRBtn    .addEventListener('click', () => _setMatterType('judicial_review'));
 if (mCustomBtn) mCustomBtn.addEventListener('click', () => _setMatterType('custom'));
-if (mSocialBtn) mSocialBtn.addEventListener('click', () => _setMatterType('social_media'));
-for (const b of document.querySelectorAll('#cd-social-cover .matter-btn')){
-  b.addEventListener('click', () => {
-    shared.socialCover = b.dataset.val === 'application' ? 'application' : 'appeal';
-    if (shared.matterType === 'social_media') shared.applicationCaseType = _socialCaseType();
-    _cdResetBundleTitle();
-    saveShared();
-    _renderMatterToggle();
-    pushToAll();
-  });
-}
 
 // _setJrCourt removed: the Bundle Options `cd-jr-court` toggle (Stage 4c)
 // is now the canonical home for switching JR court, with its own click
@@ -16918,8 +16586,8 @@ function _cdDefaultBundleTitle(){
     const bt = shared.appealBundleType === 'ut' ? 'ut' : 'ftt';
     return R('appeal_' + bt, bt === 'ut' ? 'COMPOSITE BUNDLE' : 'APPELLANT BUNDLE');
   }
-  if (mt === 'application' || mt === 'social_media'){
-    const ct = mt === 'social_media' ? _socialCaseType() : (shared.applicationCaseType || 'further_submissions');
+  if (mt === 'application'){
+    const ct = shared.applicationCaseType || 'further_submissions';
     return ct === 'other' ? '' : R('application_' + ct, '');   // Other: the cover-page title
   }
   if (mt === 'judicial_review'){
@@ -17281,7 +16949,6 @@ function clearClientData(){
   shared.applicationPaginate     = true;
   shared.applicationDependants   = '';
   shared.applicationHasDependants = false;
-  shared.socialCover             = 'appeal';
   shared.jrDefendant             = 'The Secretary of State for the Home Department';
   shared.jrMatterLine            = 'auto';
   // Re-render Case Details (matter-aware fields, bundle options, etc.)
@@ -17709,6 +17376,7 @@ restoreInput.addEventListener('change', async () => {
       const tab = { appeal:'appeal', applications:'application', application:'application',
                     jr:'jr', custom:'custom' }[data.tool];
       if (!tab) throw new Error('That backup is from a bundle tab this version does not have (' + data.tool + ').');
+      if (tab === 'application' && ifyiIsOldDyi((data.fields || {}).caseType)) throw new Error(IFYI_OLD_DYI);
       const state = Object.assign({}, data, { _pdfs: data.pdfs });
       delete state.pdfs; delete state.caseDetails;
       // Case details first (newer build backups carry them), then the tab.
@@ -17719,10 +17387,7 @@ restoreInput.addEventListener('change', async () => {
       if (fl.courtRef)  client.appeal_reference = fl.courtRef;
       await applyBundleEnvelope({
         schema: 'gmiau-bundle/1', exported_by: 'bundle-builder:build-backup', client,
-        shared: (tab === 'application' && /^facebook_dyi/.test(String((state.fields || {}).caseType || '')))
-          ? { matterType: 'social_media', socialCover: state.fields.caseType === 'facebook_dyi' ? 'application' : 'appeal',
-              applicationCaseType: state.fields.caseType }
-          : { matterType: { appeal:'appeal', application:'application', jr:'judicial_review', custom:'custom' }[tab] },
+        shared: { matterType: { appeal:'appeal', application:'application', jr:'judicial_review', custom:'custom' }[tab] },
         tools: { [tab]: state },
       }, f.name);
       const n = Object.keys(data.pdfs).length;
@@ -17734,6 +17399,7 @@ restoreInput.addEventListener('change', async () => {
     if (!data || typeof data.schema !== 'string' || !/^gmiau-bundle\/1(?:$|\s)/.test(data.schema)){
       throw new Error('That JSON is not a bundle backup. Use Load case details (Case Details, More options) for a case-details file.');
     }
+    if (ifyiIsOldDyi((((data.tools || {}).application || {}).fields || {}).caseType)) throw new Error(IFYI_OLD_DYI);
     await applyBundleEnvelope(data, f.name);
   } catch(e){
     console.error(e);
@@ -18167,7 +17833,7 @@ const placeholderEl = document.getElementById('placeholder');
 // whichever the current matter resolves to. The four TOOLS entries stay
 // in the array (Backup loop, pushShared, etc. all enumerate them), only
 // the tab-strip rendering is consolidated.
-const MATTER_TO_TAB = { appeal:'appeal', application:'application', judicial_review:'jr', social_media:'application', custom:'custom' };
+const MATTER_TO_TAB = { appeal:'appeal', application:'application', judicial_review:'jr', custom:'custom' };
 function resolveBundleTab(){
   return MATTER_TO_TAB[shared.matterType] || 'appeal';
 }
