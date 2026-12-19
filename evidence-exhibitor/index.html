@@ -7831,6 +7831,19 @@ function _evEntryTime(e){
   }
   return null;
 }
+// The same date for a PDF's keywords: "2024-05-12", "2024-05", or '' if the
+// exhibit has none or is marked Undated.
+function _evEntryDocDate(e){
+  const ex = (e && e.payload && e.payload.exhibit) || {};
+  for (const raw of [ex.takenAtISO, ex.date, e && e.label]){
+    if (!raw) continue;
+    if (window.ifyiIsUndated(raw)) return '';
+    const t = /^\d{4}-\d{2}-\d{2}T/.test(String(raw)) ? new Date(raw) : null;
+    const iso = _extractDocDate(t && !isNaN(t) ? _evFmtLong(t) : raw);
+    if (iso) return iso;
+  }
+  return '';
+}
 window.masterSort = (key) => {
   if (!masterExhibits.length) return;
   if (key === 'reverse'){
@@ -8670,6 +8683,7 @@ window.generateBundleExhibits = async () => {
         if (typeof window.gmiauApplyPdfMetadata === 'function'){
           window.gmiauApplyPdfMetadata(doc, {
             title,
+            docDate: _evEntryDocDate(e),
             ref: (typeof shared === 'object' && shared) ? (shared.matter || '') : '',
             partyName: witness || '',
             creator: 'GMIAU Evidence Exhibitor',
@@ -8937,7 +8951,7 @@ function _extractLog(msg, cls){
   el.scrollTop = el.scrollHeight;
 }
 
-// The document's own date, as far as its bookmark gives one: "2024-05-12", or
+// The document's own date, as far as its title gives one: "2024-05-12", or
 // "2024-05" where the title has only a month. '' if there is none.
 function _extractDocDate(title){
   const d = _evExtractDate(String(title || '')).sortDate;
