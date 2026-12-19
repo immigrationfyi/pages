@@ -1110,6 +1110,12 @@ button.main:hover:not(:disabled){color:var(--bg);opacity:.88}
 #status{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:2px solid var(--accent);padding:9px 20px;font-size:.88em}
 #status.err{border-color:var(--error,#c62828)}
 #status[hidden],[hidden]{display:none!important}
+/* Themed scrollbars */
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+::-webkit-scrollbar-thumb:hover{background:var(--text-muted)}
+*{scrollbar-width:thin;scrollbar-color:var(--border) transparent}
 </style>
 <style data-ifyi-shell>
 .ifyi-topbar,.ifyi-topbar *:not(svg *){all:revert!important;box-sizing:border-box!important}

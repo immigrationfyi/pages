@@ -4821,6 +4821,14 @@ code,pre,kbd,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospa
  <h3> Debundle</h3>
  <p>The reverse of building a bundle: drop a bundle PDF back in and Debundle reads its bookmark tree to give you its documents back, either loaded straight into the builder so you can fix one and rebundle, or saved as a ZIP (one PDF per document, or per index section). Loading into the builder replaces that tab: the bundle's sections and documents go in, and a bundle built here also brings its Case Details back. Good for un-binding a bundle a colleague sent, correcting a document, or pulling one back out. Works best on bundles built by this tool (they carry the section to document bookmark tree).</p>
  <p>Drop two or more bundles at once to <strong>consolidate</strong> them, for example the Home Office bundle and the appellant's bundle into one appeal bundle. Sections with the same name are merged, the Case Details come from the first bundle that carries them, and a document that is in both bundles is flagged with the later copy unticked, so it goes in once.</p>
+ <p><strong>What is in the ZIP.</strong> One folder named after the bundle, and inside it:</p>
+ <ul>
+ <li><strong>A numbered folder for each index section</strong>, in the bundle's order: <code>01 Forms</code>, <code>02 Witness Statements</code>.</li>
+ <li><strong>One PDF per document, with its date at the front</strong> as year, month, day: <code>240120 Witness Statement.pdf</code> is dated 20 January 2024. A date before 2000 goes at the end of the name instead. A file gets a number as well only where the names alone would lose the bundle's order.</li>
+ <li><strong>A hidden tag in each PDF</strong> holding its title, date and section. Unzip the folder, drop it into the Bundle tab, and everything goes back where it was.</li>
+ </ul>
+ <p>Your own changes win over the tag: rename a file and the index uses the new name; move it to another folder and it goes in that folder's section. The date in the PDF's keywords (File, Properties) is the document's own; the "created" date there is the day you split the bundle.</p>
+ <p>Dates and tags come from the bundle itself, so they are complete only for bundles built here. From anyone else's bundle you get what its bookmarks say. If you split by index section you get one PDF per section, with no folders. Several bundles at once each get their own folder.</p>
  <h3> Backup</h3>
  <p>Save every tab's state as a single <code>gmiau-bundle/1</code> JSON envelope, and restore it later. Home to the <strong>Clear client data</strong> danger-zone action too. Run Backup before Clear or Restore, because both wipe state.</p>
  <h3> Config</h3>
