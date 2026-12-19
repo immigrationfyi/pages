@@ -603,11 +603,60 @@ table { max-width: 100%; }
     } catch (e) { /* not a valid marker */ }
     return null;
   }
+  // ── The case sheet ("12345-CLR-GF Case.html", from Case Summary Maker) ─────
+  // Its #seed is the whole sheet: the client in `identity`, everything else in
+  // `summary`. Put back together as the sheet's own summaryFromDoc does it
+  // (case-sheet: case-contacts.js); gmiau-packs' summary.py does the same.
+  var IDENTITY = [['client_name', 'name'], ['client_nationality', 'nationality'], ['client_date_of_birth', 'dob'],
+    ['client_language', 'language'], ['ho_reference', 'hoRef'], ['uan', 'uan'], ['ho_correspondence_ref', 'hoCorrRef'],
+    ['appeal_reference', 'appealRef'], ['ufn', 'ufn'], ['client_reference', 'clientRef'], ['client_email_address', 'email'],
+    ['client_mobile', 'mobile']];
+  var POSTCODE = /^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i;
+  function fromSheet(doc) {
+    var id = doc.identity || {}, sum = doc.summary || {};
+    var out = { schema: 'gmiau-case-summary/1', exported_by: 'case-sheet' };
+    function put(k, v) {
+      var t = String(v == null ? '' : v).trim();
+      if (t && !/^[`'"\-–—._ ]*$/.test(t)) out[k] = t;
+    }
+    Object.keys(sum).forEach(function (k) { if (typeof sum[k] === 'string') put(k, sum[k]); });
+    if (!out.case_reference) put('case_reference', doc.ref);
+    put('client_name', doc.client);
+    IDENTITY.forEach(function (p) { put(p[0], id[p[1]]); });
+    // One address box there; here the street, town and postcode apart.
+    var lines = String(id.address || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+    if (lines.length && POSTCODE.test(lines[lines.length - 1])) put('client_postcode', lines.pop().toUpperCase());
+    if (lines.length > 1) put('client_town', lines.pop());
+    put('client_address', lines.join(', '));
+    return out;
+  }
+  function isSheet(o) {
+    return !!o && typeof o === 'object' && !o.schema && (!!o.identity || !!o.summary || Array.isArray(o.contacts));
+  }
+  // The reference the matter goes under: the court's if there is one, else the
+  // Home Office's.
+  function matterRef(d) {
+    return ['matter_reference', 'appeal_coa_reference', 'appeal_reference', 'ut_reference', 'admin_court_reference', 'gld_reference',
+      'ho_correspondence_ref', 'ho_reference', 'port_reference', 'case_id'].map(function (k) { return String((d || {})[k] || '').trim(); })
+      .filter(function (v) { return v && v !== '[Not Specified]'; })[0] || '';
+  }
+  // The whole address on one line. AdvicePro's street often ends with the town
+  // and postcode that its own two fields then repeat: said once.
+  function address(d) {
+    function get(k) { var v = String((d || {})[k] || '').trim(); return v === '[Not Specified]' ? '' : v; }
+    function same(a, b) { return a.replace(/\s+/g, '').toLowerCase() === b.replace(/\s+/g, '').toLowerCase(); }
+    var town = get('client_town'), code = get('client_postcode');
+    var street = get('client_address').split(/[\n,]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (code && street.length && same(street[street.length - 1], code)) street.pop();
+    if (town && street.length && same(street[street.length - 1], town)) street.pop();
+    return street.concat([town, code]).filter(Boolean).join(', ');
+  }
+
   // The editable .html sheet keeps the record in a `#seed` island; fall back to
   // the marker (belt-and-braces).
   function seedFromHtml(raw) {
     var m = /<script type="application\/json" id="seed">([\s\S]*?)<\/script>/.exec(String(raw || ''));
-    if (m) { try { var o = JSON.parse(m[1]); if (o && typeof o === 'object') return o; } catch (e) {} }
+    if (m) { try { var o = JSON.parse(m[1]); if (o && typeof o === 'object') return isSheet(o) ? fromSheet(o) : o; } catch (e) {} }
     return markerFromText(raw);
   }
   function _checkSchema(obj) {
@@ -623,7 +672,7 @@ table { max-width: 100%; }
   function summaryFromFile(file) {
     var name = (file && file.name) || '', type = (file && file.type) || '';
     if (/\.json$/i.test(name) || type === 'application/json') {
-      return file.text().then(function (t) { return { summary: _checkSchema(JSON.parse(t)), text: null }; });
+      return file.text().then(function (t) { var o = JSON.parse(t); return { summary: _checkSchema(isSheet(o) ? fromSheet(o) : o), text: null }; });
     }
     if (/\.html?$/i.test(name) || type === 'text/html') {
       return file.text().then(function (t) {
@@ -641,6 +690,7 @@ table { max-width: 100%; }
 
   global.GmiauCaseSummary = {
     FIELDS: FIELDS, PROVIDER_KEYS: PROVIDER_KEYS,
+    fromSheet: fromSheet, address: address, matterRef: matterRef,
     markerFromText: markerFromText, seedFromHtml: seedFromHtml, summaryFromFile: summaryFromFile,
     regexEscape: regexEscape, isPlaceholder: isPlaceholder,
     pickBacktick: pickBacktick, pickAfter: pickAfter, pickField: pickField,

@@ -616,11 +616,60 @@ table { max-width: 100%; }
     } catch (e) { /* not a valid marker */ }
     return null;
   }
+  // ── The case sheet ("12345-CLR-GF Case.html", from Case Summary Maker) ─────
+  // Its #seed is the whole sheet: the client in `identity`, everything else in
+  // `summary`. Put back together as the sheet's own summaryFromDoc does it
+  // (case-sheet: case-contacts.js); gmiau-packs' summary.py does the same.
+  var IDENTITY = [['client_name', 'name'], ['client_nationality', 'nationality'], ['client_date_of_birth', 'dob'],
+    ['client_language', 'language'], ['ho_reference', 'hoRef'], ['uan', 'uan'], ['ho_correspondence_ref', 'hoCorrRef'],
+    ['appeal_reference', 'appealRef'], ['ufn', 'ufn'], ['client_reference', 'clientRef'], ['client_email_address', 'email'],
+    ['client_mobile', 'mobile']];
+  var POSTCODE = /^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i;
+  function fromSheet(doc) {
+    var id = doc.identity || {}, sum = doc.summary || {};
+    var out = { schema: 'gmiau-case-summary/1', exported_by: 'case-sheet' };
+    function put(k, v) {
+      var t = String(v == null ? '' : v).trim();
+      if (t && !/^[`'"\-–—._ ]*$/.test(t)) out[k] = t;
+    }
+    Object.keys(sum).forEach(function (k) { if (typeof sum[k] === 'string') put(k, sum[k]); });
+    if (!out.case_reference) put('case_reference', doc.ref);
+    put('client_name', doc.client);
+    IDENTITY.forEach(function (p) { put(p[0], id[p[1]]); });
+    // One address box there; here the street, town and postcode apart.
+    var lines = String(id.address || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+    if (lines.length && POSTCODE.test(lines[lines.length - 1])) put('client_postcode', lines.pop().toUpperCase());
+    if (lines.length > 1) put('client_town', lines.pop());
+    put('client_address', lines.join(', '));
+    return out;
+  }
+  function isSheet(o) {
+    return !!o && typeof o === 'object' && !o.schema && (!!o.identity || !!o.summary || Array.isArray(o.contacts));
+  }
+  // The reference the matter goes under: the court's if there is one, else the
+  // Home Office's.
+  function matterRef(d) {
+    return ['matter_reference', 'appeal_coa_reference', 'appeal_reference', 'ut_reference', 'admin_court_reference', 'gld_reference',
+      'ho_correspondence_ref', 'ho_reference', 'port_reference', 'case_id'].map(function (k) { return String((d || {})[k] || '').trim(); })
+      .filter(function (v) { return v && v !== '[Not Specified]'; })[0] || '';
+  }
+  // The whole address on one line. AdvicePro's street often ends with the town
+  // and postcode that its own two fields then repeat: said once.
+  function address(d) {
+    function get(k) { var v = String((d || {})[k] || '').trim(); return v === '[Not Specified]' ? '' : v; }
+    function same(a, b) { return a.replace(/\s+/g, '').toLowerCase() === b.replace(/\s+/g, '').toLowerCase(); }
+    var town = get('client_town'), code = get('client_postcode');
+    var street = get('client_address').split(/[\n,]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (code && street.length && same(street[street.length - 1], code)) street.pop();
+    if (town && street.length && same(street[street.length - 1], town)) street.pop();
+    return street.concat([town, code]).filter(Boolean).join(', ');
+  }
+
   // The editable .html sheet keeps the record in a `#seed` island; fall back to
   // the marker (belt-and-braces).
   function seedFromHtml(raw) {
     var m = /<script type="application\/json" id="seed">([\s\S]*?)<\/script>/.exec(String(raw || ''));
-    if (m) { try { var o = JSON.parse(m[1]); if (o && typeof o === 'object') return o; } catch (e) {} }
+    if (m) { try { var o = JSON.parse(m[1]); if (o && typeof o === 'object') return isSheet(o) ? fromSheet(o) : o; } catch (e) {} }
     return markerFromText(raw);
   }
   function _checkSchema(obj) {
@@ -636,7 +685,7 @@ table { max-width: 100%; }
   function summaryFromFile(file) {
     var name = (file && file.name) || '', type = (file && file.type) || '';
     if (/\.json$/i.test(name) || type === 'application/json') {
-      return file.text().then(function (t) { return { summary: _checkSchema(JSON.parse(t)), text: null }; });
+      return file.text().then(function (t) { var o = JSON.parse(t); return { summary: _checkSchema(isSheet(o) ? fromSheet(o) : o), text: null }; });
     }
     if (/\.html?$/i.test(name) || type === 'text/html') {
       return file.text().then(function (t) {
@@ -654,6 +703,7 @@ table { max-width: 100%; }
 
   global.GmiauCaseSummary = {
     FIELDS: FIELDS, PROVIDER_KEYS: PROVIDER_KEYS,
+    fromSheet: fromSheet, address: address, matterRef: matterRef,
     markerFromText: markerFromText, seedFromHtml: seedFromHtml, summaryFromFile: summaryFromFile,
     regexEscape: regexEscape, isPlaceholder: isPlaceholder,
     pickBacktick: pickBacktick, pickAfter: pickAfter, pickField: pickField,
@@ -664,6 +714,363 @@ table { max-width: 100%; }
     clientDisplayName: normaliseName, normaliseImportedName: normaliseName, trimName: normaliseName,
   };
 })(typeof window !== 'undefined' ? window : this);
+
+</script>
+<script>window.GMIAU_BRANDING = {"headings": "#23496a", "lines": "#8bd026", "logo": true};</script>
+<script>
+/* front-pages-shared.js: the front page, case summary and index, drawn once
+ * for every tool (RB 2026-12-19: "all of the tools should create the same").
+ *
+ * Tools drop `<!-- @@FRONT_PAGES@@ -->` in <head>; build-all-offline.py puts
+ * this file there. At runtime: window.GmiauFrontPages.
+ *
+ *   Filer, Compiler    cover, caseSummary, index, divider
+ *   Bundle Builder     index only, under the court's own heading
+ *
+ * Callers hand over the pdf-lib document and its fonts { fR, fB }, so the font
+ * stays each tool's own setting. All measurements are in points, on A4. */
+(function () {
+  'use strict';
+  const W = 595.28, H = 841.89, M = 70.87, CW = W - 2 * M;
+  const SZ = 12, LD = 17;                       // index text and line height
+  const TITLE = 22;                             // every page title
+  const black = () => PDFLib.rgb(0, 0, 0);
+  const grey = v => PDFLib.rgb(v, v, v);
+  // gmiau-branding.toml, put in by the build. Without it everything is black and
+  // the titles have no line. An index under a court's heading is always black.
+  const BRAND = window.GMIAU_BRANDING || {};
+  const brand = key => /^#[0-9a-f]{6}$/i.test(BRAND[key] || '')
+    ? PDFLib.rgb(...[1, 3, 5].map(i => parseInt(BRAND[key].slice(i, i + 2), 16) / 255)) : null;
+  const ink = () => brand('headings') || black();
+
+  // ── Text ─────────────────────────────────────────────────────────
+  function wrap(text, font, size, maxW) {
+    const lines = []; let cur = '';
+    const push = () => { lines.push(cur); cur = ''; };
+    for (let word of String(text).split(' ')) {
+      // A word wider than the column is broken, not left to run off the page.
+      while (font.widthOfTextAtSize(word, size) > maxW) {
+        let cut = 1;
+        while (cut < word.length && font.widthOfTextAtSize(word.slice(0, cut + 1), size) <= maxW) cut++;
+        const head = word.slice(0, cut);
+        if (cur && font.widthOfTextAtSize(`${cur} ${head}`, size) <= maxW) cur = `${cur} ${head}`;
+        else { if (cur) push(); cur = head; }
+        push();
+        word = word.slice(cut);
+      }
+      const t = cur ? `${cur} ${word}` : word;
+      if (font.widthOfTextAtSize(t, size) <= maxW) cur = t; else { if (cur) push(); cur = word; }
+    }
+    if (cur) push();
+    return lines.length ? lines : [''];
+  }
+  const tidy = v => {
+    const s = String(v == null ? '' : v).trim();
+    return s === '[Not Specified]' ? '' : s;
+  };
+  function centred(page, text, font, size, y, color) {
+    page.drawText(text, { x: (W - font.widthOfTextAtSize(text, size)) / 2, y, font, size, color: color || black() });
+  }
+  // Centred, as large as fits up to `size`; wrapped once it would go below `least`.
+  function title(page, text, font, size, y, least) {
+    let s = size;
+    while (s > least && font.widthOfTextAtSize(text, s) > CW) s--;
+    const lines = wrap(text, font, s, CW);
+    lines.forEach((l, i) => centred(page, l, font, s, y - i * s * 1.25, ink()));
+    return y - (lines.length - 1) * s * 1.25;
+  }
+  // A page's own title, with the brand's line under it.
+  function pageTitle(page, text, font, y) {
+    const end = title(page, text, font, TITLE, y, 14), color = brand('lines');
+    if (color) page.drawLine({ start: { x: W / 2 - 60, y: end - 13 }, end: { x: W / 2 + 60, y: end - 13 }, thickness: 2, color });
+    return end;
+  }
+  const confidential = (page, fB) => centred(page, 'PRIVATE & CONFIDENTIAL', fB, 14, H - 60);
+
+  // "LABEL:  value", the value wrapped in its own column. Returns the next y.
+  function field(page, y, label, value, { fR, fB }) {
+    page.drawText(label + ':', { x: M, y, font: fB, size: 10, color: black() });
+    const lines = value ? wrap(value, fR, 11, CW - 180) : [];
+    lines.forEach((l, i) => page.drawText(l, { x: M + 180, y: y - i * 15, font: fR, size: 11, color: black() }));
+    return y - 20 - Math.max(0, lines.length - 1) * 15;
+  }
+
+  // The GMIAU logo as a PNG, or null. pdf-lib cannot take an SVG.
+  async function logoPng() {
+    const src = window.IFYI_LOGO_SVG_DATAURI;
+    if (typeof src !== 'string' || !src.startsWith('data:')) return null;
+    try {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = 1040;                            // 4 x the printed width, for sharp print
+      c.height = Math.round(c.width * (img.naturalHeight || 1) / (img.naturalWidth || 1));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      return c.toDataURL('image/png');
+    } catch (e) {
+      console.warn('GMIAU logo unavailable for the front page:', e);
+      return null;
+    }
+  }
+
+  // ── Front page ───────────────────────────────────────────────────
+  // o: { title, part, logo, clientName, ref, firm: [[label, value]], dates: [[label, value]] }
+  // Whatever is left out is not drawn.
+  async function cover(doc, fonts, o) {
+    const { fR, fB } = fonts;
+    const page = doc.addPage([W, H]);
+    confidential(page, fB);
+    let y = H - 110;
+    if (tidy(o.title)) y = pageTitle(page, tidy(o.title), fB, y) - 44;
+    if (o.part) { centred(page, o.part, fB, 13, y); y -= 30; }
+    const png = o.logo || BRAND.logo ? await logoPng() : null;
+    if (png) {
+      const im = await doc.embedPng(png), w = 260, h = w * im.height / im.width;
+      page.drawImage(im, { x: (W - w) / 2, y: y - h, width: w, height: h });
+      y -= h + 80;
+    } else y -= 50;
+    if (tidy(o.clientName)) y = title(page, tidy(o.clientName), fB, 24, y, 16) - 38;
+    if (tidy(o.ref)) title(page, tidy(o.ref), fR, 16, y, 11);
+
+    const firm = (o.firm || []).map(([l, v]) => [l, tidy(v)]).filter(([, v]) => v);
+    if (firm.length) {
+      const tall = firm.reduce((n, [, v]) => n + 20 + (wrap(v, fR, 11, CW - 180).length - 1) * 15, 0);
+      let yf = 90 + tall;
+      for (const [l, v] of firm) yf = field(page, yf, l, v, fonts);
+    }
+    (o.dates || []).filter(([, v]) => tidy(v)).forEach(([l, v], i) => {
+      const x = i ? W / 2 + 10 : M;
+      page.drawText(l + ':', { x, y: 50, font: fB, size: 9, color: black() });
+      page.drawText(tidy(v), { x: x + fB.widthOfTextAtSize(l + ':', 9) + 8, y: 50, font: fR, size: 10, color: black() });
+    });
+    return 1;
+  }
+
+  // ── Case summary ─────────────────────────────────────────────────
+  // d: the fields below, by name. Blank ones are left out, and so is a group
+  // whose name is in `without`. Returns how many pages it took.
+  const SUMMARY = [
+    ['client', [['CLIENT NAME', 'clientName'], ['CLIENT REFERENCE NUMBER', 'ref'], ['MATTER REFERENCE', 'matterRef'],
+      ['HOME OFFICE REFERENCE', 'hoRef']]],
+    ['bio', [['CLIENT DATE OF BIRTH', 'dob'], ['PLACE OF BIRTH', 'placeOfBirth'], ['COUNTRY OF ORIGIN', 'country'],
+      ['NATIONALITY', 'nationality']]],
+    ['contact', [['ADDRESS', 'address'], ['EMAIL', 'email'], ['MOBILE', 'mobile']]],
+    ['case', [['CASE OPENED', 'opened'], ['CASE CLOSED', 'closed'], ['DATE ACTIONED', 'actioned'], ['CASE OWNER', 'owner'],
+      ['MATTER TYPE', 'matterType'], ['FUNDING SOURCE', 'funding'], ['LAA UCN', 'ucn'], ['LAA UFN', 'ufn']]],
+    ['firm', [['FIRM', 'firm'], ['CONTACT NAME', 'contactName'], ['CONTACT EMAIL', 'contactEmail'],
+      ['CONTACT NUMBER', 'contactNumber']]],
+  ];
+  // Every date on the page reads "5 January 2026", however it was typed.
+  const DATES = new Set(['dob', 'opened', 'closed', 'actioned']);
+  const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function longDate(s) {
+    const uk = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s), iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    const [d, m, y] = uk ? [uk[1], uk[2], uk[3]] : iso ? [iso[3], iso[2], iso[1]] : [];
+    return MONTH_NAMES[m - 1] ? `${+d} ${MONTH_NAMES[m - 1]} ${y}` : s;
+  }
+  function caseSummary(doc, fonts, d, without) {
+    const { fR, fB } = fonts, skip = new Set(without || []);
+    let page, y, pages = 0;
+    const next = () => { page = doc.addPage([W, H]); pages++; confidential(page, fB); y = H - 110; };
+    next();
+    pageTitle(page, 'CASE SUMMARY', fB, y);
+    y -= 50;
+    const same = (a, b) => tidy(a).toLowerCase() === tidy(b).toLowerCase();
+    for (const [group, rows] of SUMMARY) {
+      if (skip.has(group)) continue;
+      let any = false;
+      for (const [label, key] of rows) {
+        let v = tidy(d[key]).replace(/\s*\n\s*/g, ', ').replace(/,\s*,/g, ',');
+        if (DATES.has(key)) v = longDate(v);
+        if (key === 'matterRef' && (same(v, d.ref) || same(v, d.hoRef))) v = '';      // said already
+        if (!v) continue;
+        if (y - (wrap(v, fR, 11, CW - 180).length - 1) * 15 < M) next();
+        y = field(page, y, label, v, fonts);
+        any = true;
+      }
+      if (any) y -= 12;
+    }
+    const text = skip.has('description') ? '' : tidy(d.description);
+    if (text) {
+      if (y - 40 < M) next();
+      page.drawText('CASE DESCRIPTION:', { x: M, y, font: fB, size: 10, color: black() });
+      y -= 18;
+      for (const para of text.split(/\r?\n/)) {
+        for (const l of (para.trim() ? wrap(para.trim(), fR, 11, CW) : [''])) {
+          if (y < M) next();
+          page.drawText(l, { x: M, y, font: fR, size: 11, color: black() });
+          y -= 16;
+        }
+      }
+    }
+    return pages;
+  }
+
+  // ── Index ────────────────────────────────────────────────────────
+  // A date column shows DD/MM/YYYY whatever form the date came in ("12
+  // September 2024", "01 Sep 24", a range). What it can't read, it leaves.
+  const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  function shortDate(s) {
+    const two = n => String(n).padStart(2, '0');
+    const one = str => {
+      const m = /^(\d{1,2})\s+([A-Za-z]+)\s+(\d{2}|\d{4})$/.exec(String(str).trim());
+      const mo = m ? MONTHS.indexOf(m[2].slice(0, 3).toLowerCase()) + 1 : 0;
+      if (!mo) return null;
+      const yr = m[3].length === 2 ? (+m[3] < 50 ? 2000 : 1900) + +m[3] : +m[3];
+      return two(+m[1]) + '/' + two(mo) + '/' + yr;
+    };
+    const ends = String(s || '').split(/\s*–\s*/).map(one);
+    return ends.length <= 2 && ends.every(Boolean) ? ends.join(' – ') : String(s || '');
+  }
+  const pageRange = (a, b) => a == null ? '' : a === b || b == null ? String(a) : `${a}-${b}`;
+
+  /* sections: [{ name, displayName, items, level, always }]
+   *   level 2 is a heading inside the section above it; `always` draws a
+   *   heading that has nothing directly under it.
+   * items: [{ title, displayDate, startPage, endPage, globalNum, displayPrefix }]
+   * o: {
+   *   page, y            carry on from here (under a court heading); left out, it
+   *                      starts its own page, titled INDEX
+   *   style              'list' or 'table'
+   *   rules              table lines: 'grid', 'horizontal' or 'outline'
+   *   dateColumn         true: dates in a column. false: after the title
+   *   formatDate         how the column writes a date
+   *   pagesLater         the page numbers aren't known yet: leaves room, and the
+   *                      caller gives them to row.setPages(a, b)
+   *   noPages            no page column at all
+   *   color }
+   * Returns { numPages, rows: [{ item, page, pageIdx, rect: {x1, y1, x2, y2}, setPages }] }. */
+  function index(doc, fonts, sections, o) {
+    const { fR, fB } = fonts, color = o.color || black();
+    const pages = [];
+    let page = o.page, y = o.y;
+    const fresh = () => { page = doc.addPage([W, H]); pages.push(page); y = H - M; };
+    if (page) pages.push(page);
+    else {
+      fresh();
+      confidential(page, fB);
+      pageTitle(page, 'INDEX', fB, H - 110);
+      y = H - 150;
+    }
+    const ensureY = need => { if (y - need < M) fresh(); };
+    const T = (s, f, sz, x, yy, c) => page.drawText(s, { x, y: yy, font: f, size: sz, color: c || color });
+
+    const table = o.style === 'table', dateCol = o.dateColumn === true;
+    const CP = 5;                                // space inside a cell
+    const GUT = 14;                              // kept clear to the right of the title
+    const dateText = o.formatDate || shortDate;
+    const number = it => it.displayPrefix || `${it.globalNum}.`;
+    // The number, date and page columns are as wide as their widest entry, so
+    // none can run into the next. The title takes what is left, and wraps.
+    let dateW = 0, pageW = o.pagesLater ? fR.widthOfTextAtSize('9999-9999', SZ) : 0, NC = 22;
+    for (const s of sections) for (const it of s.items) {
+      if (dateCol && it.displayDate) dateW = Math.max(dateW, fR.widthOfTextAtSize(dateText(it.displayDate), SZ));
+      pageW = Math.max(pageW, fR.widthOfTextAtSize(pageRange(it.startPage, it.endPage), SZ));
+      NC = Math.max(NC, fR.widthOfTextAtSize(number(it), SZ) + 5);
+    }
+    const PC = o.noPages ? 0 : Math.max(58, pageW + CP * 2 + 2);
+    const DC = dateCol ? Math.max(64, dateW + CP * 2 + 2) : 0;
+    const x0 = M, x1 = M + NC + CP * 2, xR = W - M, x3 = xR - PC, x2 = x3 - DC;
+    const titleW = table ? (x2 - x1 - CP - GUT) : (CW - NC - PC - DC - GUT);
+
+    const rules = o.rules === 'horizontal' || o.rules === 'outline' ? o.rules : 'grid';
+    const line = (a, b, c, d) => page.drawLine({ start: { x: a, y: b }, end: { x: c, y: d }, thickness: .5, color });
+    const across = yy => line(x0, yy, xR, yy);
+    const down = (x, top, bot) => line(x, top, x, bot);
+    function rowRules(top, bot, head) {
+      if (rules !== 'outline' || head) { across(top); across(bot); }
+      down(x0, top, bot); down(xR, top, bot);
+      if (rules === 'grid') {
+        down(x1, top, bot);
+        if (dateCol) down(x2, top, bot);
+        if (PC) down(x3, top, bot);
+      }
+    }
+    // 'outline' draws nothing between rows, so its last row is closed by hand.
+    const closeTable = () => { if (rules === 'outline') across(y + LD * 0.85); };
+    function tableHeader() {
+      ensureY(LD * 2);
+      const top = y + LD * 0.85, bot = y - LD * 0.45;
+      T('No', fB, SZ, x0 + CP, y);
+      T('Document', fB, SZ, x1 + CP, y);
+      if (dateCol) T('Date', fB, SZ, x2 + CP, y);
+      if (PC) T('Pages', fB, SZ, x3 + CP, y);
+      rowRules(top, bot, true);
+      y = bot - LD * 0.85;
+    }
+
+    const rows = [];
+    sections.forEach((sec, si) => {
+      const { items } = sec;
+      if (!items.length && !sec.always) return;
+      const sub = sec.level === 2, size = sub ? 11 : SZ;
+      const head = wrap(sec.displayName || sec.name, fB, size, CW);
+      // A heading keeps its first rows with it, and the heading below it too.
+      const below = !items.length && sections[si + 1] ? 2 : 0;
+      ensureY(LD * ((table ? 4 : 2.5) + head.length + below));
+      head.forEach((h, i) => T(h, fB, size, M, y - i * LD, sub ? grey(0.25) : o.page ? null : ink()));
+      y -= (head.length - 1) * LD + LD * 1.4;
+      if (!items.length) return;
+      if (table) tableHeader();
+
+      for (const item of items) {
+        const { displayDate } = item;
+        const lines = wrap(displayDate && !dateCol ? `${item.title} - ${displayDate}` : item.title, fR, SZ, titleW);
+        const said = pageRange(item.startPage, item.endPage);
+        let rect, put;
+        if (table) {
+          const need = (lines.length - 1) * LD + LD * 1.6;
+          if (y - need < M) closeTable();        // shut the table before it moves page
+          const before = pages.length;
+          ensureY(need);
+          if (pages.length !== before) tableHeader();
+          const top = y + LD * 0.85, bot = y - (lines.length - 1) * LD - LD * 0.45;
+          T(number(item), fR, SZ, x0 + CP, y);
+          lines.forEach((l, i) => T(l, fR, SZ, x1 + CP, y - i * LD));
+          if (dateCol && displayDate) T(dateText(displayDate), fR, SZ, x2 + CP, y);
+          put = () => x3 + CP;
+          if (said && PC) T(said, fR, SZ, put(said), y);
+          rowRules(top, bot);
+          rect = { x1: x0, y1: bot, x2: xR, y2: top };
+          rows.push(row(item, rect, page, y, put));
+          y = bot - LD * 0.85;
+        } else {
+          const tall = lines.length * LD + 3;
+          ensureY(tall + 4);
+          T(number(item), fR, SZ, M, y);
+          lines.forEach((l, i) => T(l, fR, SZ, M + NC, y - i * LD));
+          if (dateCol && displayDate) T(dateText(displayDate), fR, SZ, x2 + CP, y);
+          put = s => xR - fR.widthOfTextAtSize(s, SZ);
+          if (said && PC) T(said, fR, SZ, put(said), y);
+          rect = { x1: M, y1: y - tall + LD * 0.5, x2: xR, y2: y + LD * 0.75 };
+          rows.push(row(item, rect, page, y, put));
+          y -= tall;
+        }
+      }
+      if (table) closeTable();
+      y -= table ? LD * 1.6 : LD * 0.8;
+    });
+    function row(item, rect, pg, yy, put) {
+      return { item, rect, page: pg, pageIdx: pages.length - 1,
+        setPages(a, b) { const s = pageRange(a, b); if (s) pg.drawText(s, { x: put(s), y: yy, font: fR, size: SZ, color }); } };
+    }
+    return { numPages: pages.length, rows };
+  }
+
+  // ── Divider pages ────────────────────────────────────────────────
+  // `above`: the section a sub-folder is in, small, over its name.
+  function divider(doc, { fB }, label, above) {
+    const page = doc.addPage([W, H]), y = H / 2;
+    if (above) centred(page, above, fB, 12, y + 34, grey(0.45));
+    const end = title(page, label, fB, above ? 22 : 28, y, 14);
+    const inset = above ? 60 : 0;
+    page.drawLine({ start: { x: M + inset, y: end - 16 }, end: { x: W - M - inset, y: end - 16 },
+      thickness: above ? 0.75 : brand('lines') ? 2 : 1, color: brand('lines') || (above ? grey(0.45) : black()) });
+  }
+
+  window.GmiauFrontPages = Object.freeze({ cover, caseSummary, index, divider, wrap, shortDate, logoPng });
+})();
 
 </script>
 <script>
@@ -5267,11 +5674,11 @@ code,pre,kbd,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospa
  <label class="cd-field">
  <span>Load case details from a file</span>
  <button type="button" class="cd-btn" id="cd-import-btn" onclick="document.getElementById('cd-import-file').click()"
- title="Load a gmiau-case/1 file, or lift the case details out of a full backup without touching the documents."> Import case details</button>
- <input type="file" id="cd-import-file" accept=".json,application/json" style="display:none">
+ title="Load the case sheet (12345-CLR-GF Case.html), a case summary (PDF or JSON), a saved case details file, or the case details out of a full backup."> Import case details</button>
+ <input type="file" id="cd-import-file" accept=".json,.html,.htm,.pdf,application/json,text/html,application/pdf" style="display:none">
  </label>
  </div>
- <p class="cd-foot-hint">References, parties, preparer, anonymity and bundle options. Documents, Config and the document-protection passwords are not in it: use <strong>Backup &amp; restore</strong> for the whole session. Importing also accepts a full backup and takes only the case out of it.</p>
+ <p class="cd-foot-hint">References, parties, preparer, anonymity and bundle options. Documents, Config and the document-protection passwords are not in it: use <strong>Backup &amp; restore</strong> for the whole session. Importing also accepts the case sheet or a case summary (choose the bundle type first, so it takes the right reference), or a full backup, taking only the case out of it.</p>
  </div>
  </details>
  </div>
@@ -6905,141 +7312,16 @@ async function buildCoverPages(pdfDoc,appealNo,appellant,indexSections){
     partyLayout:   _opts.partyLayout || 'lines',
   }));
 
-  const NC=22;
-  // Index layout (Config tab, Bundle numbering): 'list' is the classic
-  // heading + hanging-rows layout; 'table' draws one ruled table per section
-  // with a header row and a blank line between sections. Either layout puts
-  // dates in their own column or after the title, as indexDateColumn says;
-  // never both. Tables used to force a Date column whatever that said
-  // (RB 2026-11-29: "After the title" with tables still gave a column).
-  const _icfg=(typeof window!=='undefined'&&window.ifyiConfig)||{};
-  const idxTable=_icfg.indexStyle==='table';
-  const dateCol=_icfg.indexDateColumn===true;
-  const CP=5;
-  // A date column always shows DD/MM/YYYY; the long form stays for dates
-  // folded into the title.
-  const _fmtD=window.gmiauFormatIndexDate||(s=>String(s));
-  // The Date and Pages columns size themselves to their widest entry, so a
-  // long date (an OE-Style range, an unparseable date string passed
-  // through) can never run into the page numbers; the title column absorbs
-  // the difference and wraps.
-  let _maxDateW=0,_maxPgW=0;
-  for(const _s of indexSections)for(const _it of _s.items){
-    if(dateCol&&_it.displayDate)_maxDateW=Math.max(_maxDateW,fR.widthOfTextAtSize(_fmtD(_it.displayDate),SZ));
-    const _pr=_it.startPage===_it.endPage?String(_it.startPage):`${_it.startPage}-${_it.endPage}`;
-    _maxPgW=Math.max(_maxPgW,fR.widthOfTextAtSize(_pr,SZ));
-  }
-  const PC=Math.max(58,_maxPgW+CP*2+2);
-  const DCW=dateCol?Math.max(64,_maxDateW+CP*2+2):0;
-  // Gutter kept clear to the right of the title column. The cell padding
-  // alone left 5pt, so a title that filled its column ran straight into the
-  // date or the page range and the two read as one string (RB 2026-08-28).
-  const GUT=14;
-  const tx0=MG, tx1=MG+NC+CP*2, tx3=A4W-MG-PC, tx2=tx3-DCW, txR=A4W-MG;
-  const titleW=idxTable?(tx2-tx1-CP-GUT):(CW-NC-PC-DCW-GUT);
-  // Rules in the table layout (Config tab, Bundle numbering): 'grid' boxes
-  // every cell, 'horizontal' keeps the row rules but drops the column
-  // dividers, 'outline' rules the header only and leaves the rows inside the
-  // table border unruled.
-  const _rules=(_icfg.indexTableRules==='horizontal'||_icfg.indexTableRules==='outline')?_icfg.indexTableRules:'grid';
-  function _hseg(yy){ page.drawLine({start:{x:tx0,y:yy},end:{x:txR,y:yy},thickness:.5,color:bk}); }
-  function _vseg(x,top,bot){ page.drawLine({start:{x,y:top},end:{x,y:bot},thickness:.5,color:bk}); }
-  // `head` marks the column-header row, which is ruled in every mode.
-  function _rowRules(top,bot,head){
-    if(_rules!=='outline'||head){ _hseg(top); _hseg(bot); }
-    _vseg(tx0,top,bot); _vseg(txR,top,bot);
-    if(_rules==='grid'){
-      _vseg(tx1,top,bot);
-      if(dateCol) _vseg(tx2,top,bot);
-      _vseg(tx3,top,bot);
-    }
-  }
-  // 'outline' draws nothing between rows, so a section's table has to be
-  // closed by hand: at the end of the section, and before a page break.
-  function _closeTable(){ if(_rules==='outline') _hseg(y+LD*0.85); }
-  function _tableHeader(){
-    ensureY(LD*2);
-    const top=y+LD*0.85, bot=y-LD*0.45;
-    T('No',fB,SZ,tx0+CP,y);
-    T('Document',fB,SZ,tx1+CP,y);
-    if(dateCol) T('Date',fB,SZ,tx2+CP,y);
-    T('Pages',fB,SZ,tx3+CP,y);
-    _rowRules(top,bot,true);
-    y=bot-LD*0.85;
-  }
+  // The index under the court heading is the one every tool uses:
+  // scripts/front-pages-shared.js. Its look is set in Config, Bundle numbering.
+  const _icfg=window.ifyiConfig||{};
+  const _idx=window.GmiauFrontPages.index(pdfDoc,{fR,fB},indexSections,{
+    page,y,color:bk,style:_icfg.indexStyle,rules:_icfg.indexTableRules,
+    dateColumn:_icfg.indexDateColumn===true,formatDate:window.gmiauFormatIndexDate});
+  for(const {item,pageIdx,rect} of _idx.rows)
+    annots.push({coverPageIdx:pages.length-1+pageIdx,...rect,targetPageInFinal:item.targetPageInFinal});
 
-  for(const {name:secName,displayName:secDisplayName,items} of indexSections){
-    if(!items.length) continue;
-    // A long section name (a PART heading carrying its own subtitle) wraps
-    // across the content width instead of running off the right margin.
-    const _headLines=wrapText(secDisplayName||secName,fB,SZ,CW);
-    ensureY(LD*((idxTable?4:2.5)+_headLines.length));
-
-    for(let _hi=0;_hi<_headLines.length;_hi++) T(_headLines[_hi],fB,SZ,MG,y-_hi*LD);
-    y-=(_headLines.length-1)*LD+LD*1.4;
-    if(idxTable) _tableHeader();
-
-    for(const item of items){
-      const {title,displayDate,startPage,endPage,globalNum,displayPrefix,targetPageInFinal}=item;
-      const fullTitle=(displayDate&&!dateCol)?`${title} - ${displayDate}`:title;
-      const pgRef=startPage===endPage?String(startPage):`${startPage}-${endPage}`;
-      const lines=wrapText(fullTitle,fR,SZ,titleW);
-
-      if(idxTable){
-        const _need=(lines.length-1)*LD+LD*1.6;
-        if(y-_need<MG) _closeTable(); // shut the table off before it moves page
-        const pagesBefore=pages.length;
-        ensureY(_need);
-        if(pages.length!==pagesBefore) _tableHeader(); // row broke to a fresh page: repeat the header
-        const top=y+LD*0.85, bot=y-(lines.length-1)*LD-LD*0.45;
-        T(displayPrefix||`${globalNum}.`,fR,SZ,tx0+CP,y);
-        for(let li=0;li<lines.length;li++) T(lines[li],fR,SZ,tx1+CP,y-li*LD);
-        if(dateCol&&displayDate) T(_fmtD(displayDate),fR,SZ,tx2+CP,y);
-        T(pgRef,fR,SZ,tx3+CP,y);
-        _rowRules(top,bot);
-
-        // Record clickable area, full row width
-        annots.push({
-          coverPageIdx: pages.length-1,
-          x1: tx0,
-          y1: bot,
-          x2: txR,
-          y2: top,
-          targetPageInFinal
-        });
-
-        y=bot-LD*0.85;
-      }else{
-        const rowH=lines.length*LD+3;
-        ensureY(rowH+4);
-
-        const rowTop=y+LD*0.75;
-
-        T(displayPrefix||`${globalNum}.`,fR,SZ,MG,y);
-        for(let li=0;li<lines.length;li++) T(lines[li],fR,SZ,MG+NC,y-li*LD);
-        if(dateCol&&displayDate) T(_fmtD(displayDate),fR,SZ,tx2+CP,y);
-        const prW=fR.widthOfTextAtSize(pgRef,SZ);
-        T(pgRef,fR,SZ,A4W-MG-prW,y);
-
-        // Record clickable area, full row width
-        annots.push({
-          coverPageIdx: pages.length-1,
-          x1: MG,
-          y1: y-rowH+LD*0.5,
-          x2: A4W-MG,
-          y2: rowTop,
-          targetPageInFinal
-        });
-
-        y-=rowH;
-      }
-    }
-    if(idxTable) _closeTable();
-    // Gap between sections; per-section tables get a fuller blank line.
-    y-=idxTable?LD*1.6:LD*0.8;
-  }
-
-  return {numPages:pages.length,annots};
+  return {numPages:pages.length-1+_idx.numPages,annots};
 }
 
 // Adds Link annotations to finalDoc's cover pages
@@ -9352,141 +9634,16 @@ async function buildCoverPages(pdfDoc,appealNo,appellant,indexSections){
     HR(y); y -= LD * 1.8;
   }
 
-  const NC=22;
-  // Index layout (Config tab, Bundle numbering): 'list' is the classic
-  // heading + hanging-rows layout; 'table' draws one ruled table per section
-  // with a header row and a blank line between sections. Either layout puts
-  // dates in their own column or after the title, as indexDateColumn says;
-  // never both. Tables used to force a Date column whatever that said
-  // (RB 2026-11-29: "After the title" with tables still gave a column).
-  const _icfg=(typeof window!=='undefined'&&window.ifyiConfig)||{};
-  const idxTable=_icfg.indexStyle==='table';
-  const dateCol=_icfg.indexDateColumn===true;
-  const CP=5;
-  // A date column always shows DD/MM/YYYY; the long form stays for dates
-  // folded into the title.
-  const _fmtD=window.gmiauFormatIndexDate||(s=>String(s));
-  // The Date and Pages columns size themselves to their widest entry, so a
-  // long date (an OE-Style range, an unparseable date string passed
-  // through) can never run into the page numbers; the title column absorbs
-  // the difference and wraps.
-  let _maxDateW=0,_maxPgW=0;
-  for(const _s of indexSections)for(const _it of _s.items){
-    if(dateCol&&_it.displayDate)_maxDateW=Math.max(_maxDateW,fR.widthOfTextAtSize(_fmtD(_it.displayDate),SZ));
-    const _pr=_it.startPage===_it.endPage?String(_it.startPage):`${_it.startPage}-${_it.endPage}`;
-    _maxPgW=Math.max(_maxPgW,fR.widthOfTextAtSize(_pr,SZ));
-  }
-  const PC=Math.max(58,_maxPgW+CP*2+2);
-  const DCW=dateCol?Math.max(64,_maxDateW+CP*2+2):0;
-  // Gutter kept clear to the right of the title column. The cell padding
-  // alone left 5pt, so a title that filled its column ran straight into the
-  // date or the page range and the two read as one string (RB 2026-08-28).
-  const GUT=14;
-  const tx0=MG, tx1=MG+NC+CP*2, tx3=A4W-MG-PC, tx2=tx3-DCW, txR=A4W-MG;
-  const titleW=idxTable?(tx2-tx1-CP-GUT):(CW-NC-PC-DCW-GUT);
-  // Rules in the table layout (Config tab, Bundle numbering): 'grid' boxes
-  // every cell, 'horizontal' keeps the row rules but drops the column
-  // dividers, 'outline' rules the header only and leaves the rows inside the
-  // table border unruled.
-  const _rules=(_icfg.indexTableRules==='horizontal'||_icfg.indexTableRules==='outline')?_icfg.indexTableRules:'grid';
-  function _hseg(yy){ page.drawLine({start:{x:tx0,y:yy},end:{x:txR,y:yy},thickness:.5,color:bk}); }
-  function _vseg(x,top,bot){ page.drawLine({start:{x,y:top},end:{x,y:bot},thickness:.5,color:bk}); }
-  // `head` marks the column-header row, which is ruled in every mode.
-  function _rowRules(top,bot,head){
-    if(_rules!=='outline'||head){ _hseg(top); _hseg(bot); }
-    _vseg(tx0,top,bot); _vseg(txR,top,bot);
-    if(_rules==='grid'){
-      _vseg(tx1,top,bot);
-      if(dateCol) _vseg(tx2,top,bot);
-      _vseg(tx3,top,bot);
-    }
-  }
-  // 'outline' draws nothing between rows, so a section's table has to be
-  // closed by hand: at the end of the section, and before a page break.
-  function _closeTable(){ if(_rules==='outline') _hseg(y+LD*0.85); }
-  function _tableHeader(){
-    ensureY(LD*2);
-    const top=y+LD*0.85, bot=y-LD*0.45;
-    T('No',fB,SZ,tx0+CP,y);
-    T('Document',fB,SZ,tx1+CP,y);
-    if(dateCol) T('Date',fB,SZ,tx2+CP,y);
-    T('Pages',fB,SZ,tx3+CP,y);
-    _rowRules(top,bot,true);
-    y=bot-LD*0.85;
-  }
+  // The index under the court heading is the one every tool uses:
+  // scripts/front-pages-shared.js. Its look is set in Config, Bundle numbering.
+  const _icfg=window.ifyiConfig||{};
+  const _idx=window.GmiauFrontPages.index(pdfDoc,{fR,fB},indexSections,{
+    page,y,color:bk,style:_icfg.indexStyle,rules:_icfg.indexTableRules,
+    dateColumn:_icfg.indexDateColumn===true,formatDate:window.gmiauFormatIndexDate});
+  for(const {item,pageIdx,rect} of _idx.rows)
+    annots.push({coverPageIdx:pages.length-1+pageIdx,...rect,targetPageInFinal:item.targetPageInFinal});
 
-  for(const {name:secName,displayName:secDisplayName,items} of indexSections){
-    if(!items.length) continue;
-    // A long section name (a PART heading carrying its own subtitle) wraps
-    // across the content width instead of running off the right margin.
-    const _headLines=wrapText(secDisplayName||secName,fB,SZ,CW);
-    ensureY(LD*((idxTable?4:2.5)+_headLines.length));
-
-    for(let _hi=0;_hi<_headLines.length;_hi++) T(_headLines[_hi],fB,SZ,MG,y-_hi*LD);
-    y-=(_headLines.length-1)*LD+LD*1.4;
-    if(idxTable) _tableHeader();
-
-    for(const item of items){
-      const {title,displayDate,startPage,endPage,globalNum,displayPrefix,targetPageInFinal}=item;
-      const fullTitle=(displayDate&&!dateCol)?`${title} - ${displayDate}`:title;
-      const pgRef=startPage===endPage?String(startPage):`${startPage}-${endPage}`;
-      const lines=wrapText(fullTitle,fR,SZ,titleW);
-
-      if(idxTable){
-        const _need=(lines.length-1)*LD+LD*1.6;
-        if(y-_need<MG) _closeTable(); // shut the table off before it moves page
-        const pagesBefore=pages.length;
-        ensureY(_need);
-        if(pages.length!==pagesBefore) _tableHeader(); // row broke to a fresh page: repeat the header
-        const top=y+LD*0.85, bot=y-(lines.length-1)*LD-LD*0.45;
-        T(displayPrefix||`${globalNum}.`,fR,SZ,tx0+CP,y);
-        for(let li=0;li<lines.length;li++) T(lines[li],fR,SZ,tx1+CP,y-li*LD);
-        if(dateCol&&displayDate) T(_fmtD(displayDate),fR,SZ,tx2+CP,y);
-        T(pgRef,fR,SZ,tx3+CP,y);
-        _rowRules(top,bot);
-
-        // Record clickable area, full row width
-        annots.push({
-          coverPageIdx: pages.length-1,
-          x1: tx0,
-          y1: bot,
-          x2: txR,
-          y2: top,
-          targetPageInFinal
-        });
-
-        y=bot-LD*0.85;
-      }else{
-        const rowH=lines.length*LD+3;
-        ensureY(rowH+4);
-
-        const rowTop=y+LD*0.75;
-
-        T(displayPrefix||`${globalNum}.`,fR,SZ,MG,y);
-        for(let li=0;li<lines.length;li++) T(lines[li],fR,SZ,MG+NC,y-li*LD);
-        if(dateCol&&displayDate) T(_fmtD(displayDate),fR,SZ,tx2+CP,y);
-        const prW=fR.widthOfTextAtSize(pgRef,SZ);
-        T(pgRef,fR,SZ,A4W-MG-prW,y);
-
-        // Record clickable area, full row width
-        annots.push({
-          coverPageIdx: pages.length-1,
-          x1: MG,
-          y1: y-rowH+LD*0.5,
-          x2: A4W-MG,
-          y2: rowTop,
-          targetPageInFinal
-        });
-
-        y-=rowH;
-      }
-    }
-    if(idxTable) _closeTable();
-    // Gap between sections; per-section tables get a fuller blank line.
-    y-=idxTable?LD*1.6:LD*0.8;
-  }
-
-  return {numPages:pages.length,annots};
+  return {numPages:pages.length-1+_idx.numPages,annots};
 }
 
 // Adds Link annotations to finalDoc's cover pages
@@ -11676,141 +11833,16 @@ async function buildCoverPages(pdfDoc,appealNo,appellant,defendant,indexSections
   }
   HR(y); y-=LD*1.8;
 
-  const NC=22;
-  // Index layout (Config tab, Bundle numbering): 'list' is the classic
-  // heading + hanging-rows layout; 'table' draws one ruled table per section
-  // with a header row and a blank line between sections. Either layout puts
-  // dates in their own column or after the title, as indexDateColumn says;
-  // never both. Tables used to force a Date column whatever that said
-  // (RB 2026-11-29: "After the title" with tables still gave a column).
-  const _icfg=(typeof window!=='undefined'&&window.ifyiConfig)||{};
-  const idxTable=_icfg.indexStyle==='table';
-  const dateCol=_icfg.indexDateColumn===true;
-  const CP=5;
-  // A date column always shows DD/MM/YYYY; the long form stays for dates
-  // folded into the title.
-  const _fmtD=window.gmiauFormatIndexDate||(s=>String(s));
-  // The Date and Pages columns size themselves to their widest entry, so a
-  // long date (an OE-Style range, an unparseable date string passed
-  // through) can never run into the page numbers; the title column absorbs
-  // the difference and wraps.
-  let _maxDateW=0,_maxPgW=0;
-  for(const _s of indexSections)for(const _it of _s.items){
-    if(dateCol&&_it.displayDate)_maxDateW=Math.max(_maxDateW,fR.widthOfTextAtSize(_fmtD(_it.displayDate),SZ));
-    const _pr=_it.startPage===_it.endPage?String(_it.startPage):`${_it.startPage}-${_it.endPage}`;
-    _maxPgW=Math.max(_maxPgW,fR.widthOfTextAtSize(_pr,SZ));
-  }
-  const PC=Math.max(58,_maxPgW+CP*2+2);
-  const DCW=dateCol?Math.max(64,_maxDateW+CP*2+2):0;
-  // Gutter kept clear to the right of the title column. The cell padding
-  // alone left 5pt, so a title that filled its column ran straight into the
-  // date or the page range and the two read as one string (RB 2026-08-28).
-  const GUT=14;
-  const tx0=MG, tx1=MG+NC+CP*2, tx3=A4W-MG-PC, tx2=tx3-DCW, txR=A4W-MG;
-  const titleW=idxTable?(tx2-tx1-CP-GUT):(CW-NC-PC-DCW-GUT);
-  // Rules in the table layout (Config tab, Bundle numbering): 'grid' boxes
-  // every cell, 'horizontal' keeps the row rules but drops the column
-  // dividers, 'outline' rules the header only and leaves the rows inside the
-  // table border unruled.
-  const _rules=(_icfg.indexTableRules==='horizontal'||_icfg.indexTableRules==='outline')?_icfg.indexTableRules:'grid';
-  function _hseg(yy){ page.drawLine({start:{x:tx0,y:yy},end:{x:txR,y:yy},thickness:.5,color:bk}); }
-  function _vseg(x,top,bot){ page.drawLine({start:{x,y:top},end:{x,y:bot},thickness:.5,color:bk}); }
-  // `head` marks the column-header row, which is ruled in every mode.
-  function _rowRules(top,bot,head){
-    if(_rules!=='outline'||head){ _hseg(top); _hseg(bot); }
-    _vseg(tx0,top,bot); _vseg(txR,top,bot);
-    if(_rules==='grid'){
-      _vseg(tx1,top,bot);
-      if(dateCol) _vseg(tx2,top,bot);
-      _vseg(tx3,top,bot);
-    }
-  }
-  // 'outline' draws nothing between rows, so a section's table has to be
-  // closed by hand: at the end of the section, and before a page break.
-  function _closeTable(){ if(_rules==='outline') _hseg(y+LD*0.85); }
-  function _tableHeader(){
-    ensureY(LD*2);
-    const top=y+LD*0.85, bot=y-LD*0.45;
-    T('No',fB,SZ,tx0+CP,y);
-    T('Document',fB,SZ,tx1+CP,y);
-    if(dateCol) T('Date',fB,SZ,tx2+CP,y);
-    T('Pages',fB,SZ,tx3+CP,y);
-    _rowRules(top,bot,true);
-    y=bot-LD*0.85;
-  }
+  // The index under the court heading is the one every tool uses:
+  // scripts/front-pages-shared.js. Its look is set in Config, Bundle numbering.
+  const _icfg=window.ifyiConfig||{};
+  const _idx=window.GmiauFrontPages.index(pdfDoc,{fR,fB},indexSections,{
+    page,y,color:bk,style:_icfg.indexStyle,rules:_icfg.indexTableRules,
+    dateColumn:_icfg.indexDateColumn===true,formatDate:window.gmiauFormatIndexDate});
+  for(const {item,pageIdx,rect} of _idx.rows)
+    annots.push({coverPageIdx:pages.length-1+pageIdx,...rect,targetPageInFinal:item.targetPageInFinal});
 
-  for(const {name:secName,displayName:secDisplayName,items} of indexSections){
-    if(!items.length) continue;
-    // A long section name (a PART heading carrying its own subtitle) wraps
-    // across the content width instead of running off the right margin.
-    const _headLines=wrapText(secDisplayName||secName,fB,SZ,CW);
-    ensureY(LD*((idxTable?4:2.5)+_headLines.length));
-
-    for(let _hi=0;_hi<_headLines.length;_hi++) T(_headLines[_hi],fB,SZ,MG,y-_hi*LD);
-    y-=(_headLines.length-1)*LD+LD*1.4;
-    if(idxTable) _tableHeader();
-
-    for(const item of items){
-      const {title,displayDate,startPage,endPage,globalNum,displayPrefix,targetPageInFinal}=item;
-      const fullTitle=(displayDate&&!dateCol)?`${title} - ${displayDate}`:title;
-      const pgRef=startPage===endPage?String(startPage):`${startPage}-${endPage}`;
-      const lines=wrapText(fullTitle,fR,SZ,titleW);
-
-      if(idxTable){
-        const _need=(lines.length-1)*LD+LD*1.6;
-        if(y-_need<MG) _closeTable(); // shut the table off before it moves page
-        const pagesBefore=pages.length;
-        ensureY(_need);
-        if(pages.length!==pagesBefore) _tableHeader(); // row broke to a fresh page: repeat the header
-        const top=y+LD*0.85, bot=y-(lines.length-1)*LD-LD*0.45;
-        T(displayPrefix||`${globalNum}.`,fR,SZ,tx0+CP,y);
-        for(let li=0;li<lines.length;li++) T(lines[li],fR,SZ,tx1+CP,y-li*LD);
-        if(dateCol&&displayDate) T(_fmtD(displayDate),fR,SZ,tx2+CP,y);
-        T(pgRef,fR,SZ,tx3+CP,y);
-        _rowRules(top,bot);
-
-        // Record clickable area, full row width
-        annots.push({
-          coverPageIdx: pages.length-1,
-          x1: tx0,
-          y1: bot,
-          x2: txR,
-          y2: top,
-          targetPageInFinal
-        });
-
-        y=bot-LD*0.85;
-      }else{
-        const rowH=lines.length*LD+3;
-        ensureY(rowH+4);
-
-        const rowTop=y+LD*0.75;
-
-        T(displayPrefix||`${globalNum}.`,fR,SZ,MG,y);
-        for(let li=0;li<lines.length;li++) T(lines[li],fR,SZ,MG+NC,y-li*LD);
-        if(dateCol&&displayDate) T(_fmtD(displayDate),fR,SZ,tx2+CP,y);
-        const prW=fR.widthOfTextAtSize(pgRef,SZ);
-        T(pgRef,fR,SZ,A4W-MG-prW,y);
-
-        // Record clickable area, full row width
-        annots.push({
-          coverPageIdx: pages.length-1,
-          x1: MG,
-          y1: y-rowH+LD*0.5,
-          x2: A4W-MG,
-          y2: rowTop,
-          targetPageInFinal
-        });
-
-        y-=rowH;
-      }
-    }
-    if(idxTable) _closeTable();
-    // Gap between sections; per-section tables get a fuller blank line.
-    y-=idxTable?LD*1.6:LD*0.8;
-  }
-
-  return {numPages:pages.length,annots};
+  return {numPages:pages.length-1+_idx.numPages,annots};
 }
 
 // Adds Link annotations to finalDoc's cover pages
@@ -13788,141 +13820,16 @@ async function buildCoverPages(pdfDoc,appealNo,appellant,indexSections){
     partyLayout:   _opts.partyLayout || 'lines',
   }));
 
-  const NC=22;
-  // Index layout (Config tab, Bundle numbering): 'list' is the classic
-  // heading + hanging-rows layout; 'table' draws one ruled table per section
-  // with a header row and a blank line between sections. Either layout puts
-  // dates in their own column or after the title, as indexDateColumn says;
-  // never both. Tables used to force a Date column whatever that said
-  // (RB 2026-11-29: "After the title" with tables still gave a column).
-  const _icfg=(typeof window!=='undefined'&&window.ifyiConfig)||{};
-  const idxTable=_icfg.indexStyle==='table';
-  const dateCol=_icfg.indexDateColumn===true;
-  const CP=5;
-  // A date column always shows DD/MM/YYYY; the long form stays for dates
-  // folded into the title.
-  const _fmtD=window.gmiauFormatIndexDate||(s=>String(s));
-  // The Date and Pages columns size themselves to their widest entry, so a
-  // long date (an OE-Style range, an unparseable date string passed
-  // through) can never run into the page numbers; the title column absorbs
-  // the difference and wraps.
-  let _maxDateW=0,_maxPgW=0;
-  for(const _s of indexSections)for(const _it of _s.items){
-    if(dateCol&&_it.displayDate)_maxDateW=Math.max(_maxDateW,fR.widthOfTextAtSize(_fmtD(_it.displayDate),SZ));
-    const _pr=_it.startPage===_it.endPage?String(_it.startPage):`${_it.startPage}-${_it.endPage}`;
-    _maxPgW=Math.max(_maxPgW,fR.widthOfTextAtSize(_pr,SZ));
-  }
-  const PC=Math.max(58,_maxPgW+CP*2+2);
-  const DCW=dateCol?Math.max(64,_maxDateW+CP*2+2):0;
-  // Gutter kept clear to the right of the title column. The cell padding
-  // alone left 5pt, so a title that filled its column ran straight into the
-  // date or the page range and the two read as one string (RB 2026-08-28).
-  const GUT=14;
-  const tx0=MG, tx1=MG+NC+CP*2, tx3=A4W-MG-PC, tx2=tx3-DCW, txR=A4W-MG;
-  const titleW=idxTable?(tx2-tx1-CP-GUT):(CW-NC-PC-DCW-GUT);
-  // Rules in the table layout (Config tab, Bundle numbering): 'grid' boxes
-  // every cell, 'horizontal' keeps the row rules but drops the column
-  // dividers, 'outline' rules the header only and leaves the rows inside the
-  // table border unruled.
-  const _rules=(_icfg.indexTableRules==='horizontal'||_icfg.indexTableRules==='outline')?_icfg.indexTableRules:'grid';
-  function _hseg(yy){ page.drawLine({start:{x:tx0,y:yy},end:{x:txR,y:yy},thickness:.5,color:bk}); }
-  function _vseg(x,top,bot){ page.drawLine({start:{x,y:top},end:{x,y:bot},thickness:.5,color:bk}); }
-  // `head` marks the column-header row, which is ruled in every mode.
-  function _rowRules(top,bot,head){
-    if(_rules!=='outline'||head){ _hseg(top); _hseg(bot); }
-    _vseg(tx0,top,bot); _vseg(txR,top,bot);
-    if(_rules==='grid'){
-      _vseg(tx1,top,bot);
-      if(dateCol) _vseg(tx2,top,bot);
-      _vseg(tx3,top,bot);
-    }
-  }
-  // 'outline' draws nothing between rows, so a section's table has to be
-  // closed by hand: at the end of the section, and before a page break.
-  function _closeTable(){ if(_rules==='outline') _hseg(y+LD*0.85); }
-  function _tableHeader(){
-    ensureY(LD*2);
-    const top=y+LD*0.85, bot=y-LD*0.45;
-    T('No',fB,SZ,tx0+CP,y);
-    T('Document',fB,SZ,tx1+CP,y);
-    if(dateCol) T('Date',fB,SZ,tx2+CP,y);
-    T('Pages',fB,SZ,tx3+CP,y);
-    _rowRules(top,bot,true);
-    y=bot-LD*0.85;
-  }
+  // The index under the court heading is the one every tool uses:
+  // scripts/front-pages-shared.js. Its look is set in Config, Bundle numbering.
+  const _icfg=window.ifyiConfig||{};
+  const _idx=window.GmiauFrontPages.index(pdfDoc,{fR,fB},indexSections,{
+    page,y,color:bk,style:_icfg.indexStyle,rules:_icfg.indexTableRules,
+    dateColumn:_icfg.indexDateColumn===true,formatDate:window.gmiauFormatIndexDate});
+  for(const {item,pageIdx,rect} of _idx.rows)
+    annots.push({coverPageIdx:pages.length-1+pageIdx,...rect,targetPageInFinal:item.targetPageInFinal});
 
-  for(const {name:secName,displayName:secDisplayName,items} of indexSections){
-    if(!items.length) continue;
-    // A long section name (a PART heading carrying its own subtitle) wraps
-    // across the content width instead of running off the right margin.
-    const _headLines=wrapText(secDisplayName||secName,fB,SZ,CW);
-    ensureY(LD*((idxTable?4:2.5)+_headLines.length));
-
-    for(let _hi=0;_hi<_headLines.length;_hi++) T(_headLines[_hi],fB,SZ,MG,y-_hi*LD);
-    y-=(_headLines.length-1)*LD+LD*1.4;
-    if(idxTable) _tableHeader();
-
-    for(const item of items){
-      const {title,displayDate,startPage,endPage,globalNum,displayPrefix,targetPageInFinal}=item;
-      const fullTitle=(displayDate&&!dateCol)?`${title} - ${displayDate}`:title;
-      const pgRef=startPage===endPage?String(startPage):`${startPage}-${endPage}`;
-      const lines=wrapText(fullTitle,fR,SZ,titleW);
-
-      if(idxTable){
-        const _need=(lines.length-1)*LD+LD*1.6;
-        if(y-_need<MG) _closeTable(); // shut the table off before it moves page
-        const pagesBefore=pages.length;
-        ensureY(_need);
-        if(pages.length!==pagesBefore) _tableHeader(); // row broke to a fresh page: repeat the header
-        const top=y+LD*0.85, bot=y-(lines.length-1)*LD-LD*0.45;
-        T(displayPrefix||`${globalNum}.`,fR,SZ,tx0+CP,y);
-        for(let li=0;li<lines.length;li++) T(lines[li],fR,SZ,tx1+CP,y-li*LD);
-        if(dateCol&&displayDate) T(_fmtD(displayDate),fR,SZ,tx2+CP,y);
-        T(pgRef,fR,SZ,tx3+CP,y);
-        _rowRules(top,bot);
-
-        // Record clickable area, full row width
-        annots.push({
-          coverPageIdx: pages.length-1,
-          x1: tx0,
-          y1: bot,
-          x2: txR,
-          y2: top,
-          targetPageInFinal
-        });
-
-        y=bot-LD*0.85;
-      }else{
-        const rowH=lines.length*LD+3;
-        ensureY(rowH+4);
-
-        const rowTop=y+LD*0.75;
-
-        T(displayPrefix||`${globalNum}.`,fR,SZ,MG,y);
-        for(let li=0;li<lines.length;li++) T(lines[li],fR,SZ,MG+NC,y-li*LD);
-        if(dateCol&&displayDate) T(_fmtD(displayDate),fR,SZ,tx2+CP,y);
-        const prW=fR.widthOfTextAtSize(pgRef,SZ);
-        T(pgRef,fR,SZ,A4W-MG-prW,y);
-
-        // Record clickable area, full row width
-        annots.push({
-          coverPageIdx: pages.length-1,
-          x1: MG,
-          y1: y-rowH+LD*0.5,
-          x2: A4W-MG,
-          y2: rowTop,
-          targetPageInFinal
-        });
-
-        y-=rowH;
-      }
-    }
-    if(idxTable) _closeTable();
-    // Gap between sections; per-section tables get a fuller blank line.
-    y-=idxTable?LD*1.6:LD*0.8;
-  }
-
-  return {numPages:pages.length,annots};
+  return {numPages:pages.length-1+_idx.numPages,annots};
 }
 
 // Adds Link annotations to finalDoc's cover pages
@@ -17632,22 +17539,42 @@ function applyCaseDetails(data, sourceName){
   }
   setImportStatus('ok', '\u2713 Case details loaded from ' + sourceName + ' \u2014 pushed into every loaded tab.');
 }
+// The client, our reference and the reference this bundle goes under, from a case
+// sheet or case summary. Which one that is depends on the bundle type, as in
+// gmiau-bundle's types. What the summary hasn't got is left as it is.
+function applyCaseSummary(d, sourceName){
+  const expertAppeal = shared.applicationCaseType === 'expert_appeal';
+  const keys = {
+    appeal: shared.appealBundleType === 'ut' ? ['ut_reference', 'appeal_reference'] : ['appeal_reference'],
+    application: expertAppeal ? ['appeal_reference'] : ['ho_correspondence_ref', 'uan'],
+    judicial_review: shared.jrCourt === 'ut' ? ['ut_reference'] : ['admin_court_reference'],
+    custom: ['appeal_reference', 'ut_reference'],
+  }[shared.matterType] || [];
+  const first = ks => ks.map(k => String(d[k] || '').trim()).find(v => v && v !== '[Not Specified]');
+  const client = { case_reference: first(['case_reference', 'client_reference']), appeal_reference: first(keys),
+    appellant_name: GmiauCaseSummary.normaliseName(first(['client_name']) || '') || undefined };
+  const got = Object.values(client).filter(Boolean).length;
+  if (!got) throw new Error('there are no case details in that file.');
+  applyCaseDetails({ client }, sourceName);
+  if (!client.appeal_reference) setImportStatus('ok', '\u2713 Case details loaded from ' + sourceName
+    + '. It has no reference for this type of bundle, so check that box.');
+}
 caseDetailsInput.addEventListener('change', async () => {
   const f = caseDetailsInput.files && caseDetailsInput.files[0];
   if (!f) return;
   setImportStatus('', 'Reading ' + f.name + '\u2026');
   try {
-    if (!/\.json$/i.test(f.name) && f.type !== 'application/json'){
-      throw new Error('Case details must be a .json file.');
-    }
-    const data = JSON.parse(await f.text());
+    const isJson = /\.json$/i.test(f.name) || f.type === 'application/json';
+    const data = isJson ? JSON.parse(await f.text()) : null;
     const schema = (data && typeof data.schema === 'string') ? data.schema : '';
-    if (/^gmiau-case\/1(?:$|\s)/.test(schema)){
+    if (!isJson || !schema || /^gmiau-case-summary\/1(?:$|\s)/.test(schema)){
+      applyCaseSummary((await GmiauCaseSummary.summaryFromFile(f)).summary, f.name);
+    } else if (/^gmiau-case\/1(?:$|\s)/.test(schema)){
       applyCaseDetails(data, f.name);
     } else if (/^gmiau-bundle\/1(?:$|\s)/.test(schema)){
       applyCaseDetails(data, f.name + ' (the case only \u2014 its documents were left alone, Restore loads those)');
     } else {
-      throw new Error('That JSON is not a case-details file. Use Restore from backup for a full backup.');
+      throw new Error('That JSON is not a case sheet, case summary or case-details file. Use Restore from backup for a full backup.');
     }
   } catch(e){
     console.error(e);
