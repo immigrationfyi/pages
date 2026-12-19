@@ -2180,6 +2180,8 @@ window.ifyiBundleCaseMeta = function(tabId){
   // screen). The snapshot helper lives beside `shared` and never stamps the
   // two lock passwords.
   if (typeof window.ifyiCaseDetailsSnapshot === 'function') m.shared = window.ifyiCaseDetailsSnapshot();
+  // Not the names, if the bundle is anonymised: Debundle asks for them instead.
+  if (m.shared && window.ifyiAnonymous()){ m.shared.name = ''; m.shared.applicationDependants = ''; m.namesLeftOut = true; }
   return m;
 };
 // Human label for a manifest case block; used in the Debundle log so the
@@ -2210,7 +2212,7 @@ window.ifyiEmbedBundleManifest = function(finalDoc, docOrder, tabId, sections){
       name: s.name || '', colour: s.colour || null, sortMode: s.sortMode || 'upload',
     })), docs: (docOrder||[]).map(o=>({
       pageStart:   o.pageIdx,
-      rawName:     (o.doc && o.doc.rawName) || null,
+      rawName:     (o.doc && !(window.ifyiAnonymous() && window.ifyiHasName(o.doc.rawName)) && o.doc.rawName) || null,
       cleanTitle:  (o.doc && o.doc.cleanTitle) || null,
       displayDate: (o.doc && o.doc.displayDate) || null,
       sortDate:    (o.doc && o.doc.sortDate) ? o.doc.sortDate.toISOString() : null,
@@ -2294,6 +2296,111 @@ window.ifyiDyiCheck = function(docs){
   if (!bare.length || sched) return true;
   return confirm('No schedule was found for:\n\n' + bare.map(d => d.cleanTitle || d.rawName).join('\n')
     + '\n\nAAS (XX (PJAK) \u2013 DYI evidence) Iran [2026] UKUT 499 (IAC) at [35]: producing the full DYI file without identifying what is relied on is contrary to rule 2. The Social Media (DYI) tool makes the schedule.\n\nBuild anyway?');
+};
+// ── A document's own tag (RB 2026-12-18) ─────────────────────────────
+// Each PDF in a Debundle ZIP carries its title, date and section, hidden in its
+// catalog, so bundling it again puts them back. What a person has since done
+// wins: a renamed file takes its title (and any date) from its new name, and a
+// file moved to another folder goes in that folder's section.
+const _ifyiTagStem = n => window.gmiauSplitFileNumber(String(n || '').replace(/\.pdf$/i, '')).rest.replace(/ \(\d+\)$/, '').trim().toLowerCase();
+window.ifyiWriteDocTag = function(pdf, tag){
+  pdf.catalog.set(PDFLib.PDFName.of('GmiauBundleDocument'), PDFLib.PDFHexString.fromText(JSON.stringify({ v: 1, ...tag })));
+};
+window.ifyiReadDocTag = function(pdf, file){
+  try{
+    const v = pdf.catalog.get(PDFLib.PDFName.of('GmiauBundleDocument'));
+    if (!v || typeof v.decodeText !== 'function' || file._ifyiMeta) return;
+    const t = JSON.parse(v.decodeText()), low = x => String(x || '').trim().toLowerCase();
+    const same = _ifyiTagStem(file.name) === _ifyiTagStem(t.file);
+    file._ifyiMeta = { sectionName: t.section || null, cleanTitle: same ? (t.title || null) : null,
+      displayDate: t.date || null, sortDate: t.sort || null, dateIfNone: !same };
+    // The folder's name had to lose characters such as ":"; this is the real one.
+    if (t.folder && low(file.ifyiSectionHint) === low(t.folder)) file.ifyiSectionHint = t.section;
+  }catch(e){ console.warn('[bundle-builder] document tag not read', e); }
+};
+// The page numbers, watermark and headers go on in a layer of their own, marked,
+// so Debundle can take them off. Before, a rebuilt bundle printed its numbers
+// over the old ones (RB 2026-12-18).
+window.ifyiStartStamps = function(finalDoc, coverPages){
+  finalDoc.getPages().slice(coverPages).forEach(pg => {
+    pg.getContentStream(false);          // what is drawn from here goes in a new stream
+    pg.contentStream.dict.set(PDFLib.PDFName.of('GmiauStamp'), PDFLib.PDFBool.True);
+  });
+};
+window.ifyiDropStamps = function(pages){
+  const { PDFName, PDFArray } = PDFLib;
+  let n = 0;
+  for (const pg of pages){
+    const c = pg.node.Contents();
+    if (!(c instanceof PDFArray)) continue;
+    for (let i = c.size() - 1; i >= 0; i--){
+      const st = c.lookup(i);
+      if (st && st.dict && st.dict.get(PDFName.of('GmiauStamp'))){ c.remove(i); n++; }
+    }
+  }
+  return n;
+};
+// ── Anonymity (RB 2026-12-18) ────────────────────────────────────────
+// With anonymity requested or directed, the cover has initials, so the parts of
+// the PDF nobody sees on the page must not give the name away either.
+window.ifyiAnonymous = () => ['requested', 'made'].includes(shared.anonymity);
+window.ifyiInitials = names => String(names || '').split(/[,;\n]+/).map(_autoInitialsFromName).filter(Boolean).join(', ');
+window.ifyiHasName = function(text){
+  const words = x => String(x || '').toLowerCase().split(/[^\p{L}\p{M}'’-]+/u).filter(Boolean);
+  const people = [shared.name, shared.applicationHasDependants ? shared.applicationDependants : ''].join(',').split(/[,;\n]+/).map(words).filter(p => p.length);
+  const skip = new Set(['mr','mrs','ms','miss','mx','dr','and','the']), t = words(text).map(w => w.replace(/['’]s$/, ''));
+  return people.some(p => p.some(w => w.length > 2 && !skip.has(w) && t.includes(w)) || (' ' + t.join(' ') + ' ').includes(' ' + p.join(' ') + ' '));
+};
+window.ifyiNameCheck = function(docs, sections){
+  if (!window.ifyiAnonymous()) return true;
+  const found = [], see = (text, where) => { if (window.ifyiHasName(text)) found.push('“' + String(text).trim() + '”' + where); };
+  const cm = (shared.customMasthead && shared.customMasthead.enabled) ? shared.customMasthead : {};
+  for (const t of [shared.bundleTitle, cm.indexTitle, cm.extraLine]) see(t, ' (on the cover)');
+  if (shared.matterType === 'judicial_review') see(shared.jrLitigationFriend, ' (on the cover)');
+  for (const s of sections) if (docs.some(d => d.sectionId === s.id && !d.error)) see(s.name, ' (a section)');
+  const walk = (marks, title) => (marks || []).forEach(m => { if (m.title !== title) see(m.title, ' (a bookmark inside “' + title + '”)'); walk(m.children, title); });
+  for (const d of docs){
+    if (d.error || d._synthetic) continue;
+    see(d.cleanTitle, ' (a title on the index)'); walk(d.sourceBookmarks, d.cleanTitle);
+  }
+  return !found.length || confirm('Anonymity is set, but the name still shows here:\n\n' + found.join('\n')
+    + '\n\nThe documents themselves may also give the name. Build anyway?');
+};
+
+// What a tab would build, without building it: read by the gmiau-bundle command
+// (RB 2026-12-18). Read-only; `files` and `docs` are the tab's own, not copies.
+// A name of its own for each document in a saved file. Saved work keeps the PDFs
+// by file name, so two called Letter.pdf in different folders became one. The
+// second is saved as "Letter (2).pdf"; titles are not affected (RB 2026-12-18).
+window.ifyiSavedNames = function(docs){
+  const own = new Set(docs.filter(d => d.file).map(d => d.file.name.toLowerCase())), used = new Set(), out = new Map();
+  for (const d of docs){
+    if (!d.file) continue;
+    let name = d.file.name, n = 1;
+    while (used.has(name.toLowerCase()) || (n > 1 && own.has(name.toLowerCase())))
+      name = d.file.name.replace(/(\.[^.]*)?$/, (ext = '') => ' (' + (++n) + ')' + ext);
+    used.add(name.toLowerCase());
+    out.set(d, name);
+  }
+  return out;
+};
+
+// keywordSection(title, rawName): the section its words match, or undefined.
+window.ifyiDescribeTab = function(sections, docs, buildPlan, keywordSection){
+  const { indexSections, docOrder } = buildPlan(1);
+  const byId = id => (sections.find(s => s.id === id) || {}).name || '';
+  return {
+    sections: sections.map(s => ({ name: s.name || '', count: docs.filter(d => d.sectionId === s.id && !d.error).length })),
+    index: indexSections.map(s => ({ name: s.displayName || s.name || '', items: s.items.map(i => ({
+      title: i.title, date: i.displayDate || '', start: i.startPage, end: i.endPage })) })),
+    order: docOrder.map(o => ({ file: o.doc.file || null, section: o.sectionName, prefix: o.displayPrefix || '' })),
+    bad: docs.filter(d => d.error).map(d => ({ name: d.rawName, section: byId(d.sectionId), error: d.error })),
+    files: docs.filter(d => d.file).map(d => d.file),
+    // Not in a sub-folder and matching no words, so put in the last resort.
+    unmatched: sections.length < 2 ? [] : docs.filter(d => d.file && !d.error && !d.file.ifyiSectionHint && !(d.file._ifyiMeta && window.gmiauFindHintSection(d.file._ifyiMeta.sectionName, sections))
+      && !window.ifyiIsDyiMade(d.dyi) && !keywordSection(d.cleanTitle, d.rawName)).map(d => ({ title: d.cleanTitle, section: byId(d.sectionId) })),
+    docs,
+  };
 };
 // The Social Media (DYI) tool, on the site or beside this offline copy.
 window.ifyiDyiToolUrl = function(){
@@ -2390,8 +2497,9 @@ window.ifyiResolveDocMeta = function(file, fallbackSectionId, fallbackDisplayDat
     // filename: a debundle → rebuild has to put back the index it came from,
     // not re-case and re-date every entry on the way through (RB 2026-09-01).
     if(m.cleanTitle) ct = m.cleanTitle;
-    if(m.displayDate) dd = m.displayDate;
-    if(m.sortDate){ const t = new Date(m.sortDate); if(!isNaN(t)) sd = t; }
+    const own = m.dateIfNone && dd;      // a renamed file's own date
+    if(m.displayDate && !own) dd = m.displayDate;
+    if(m.sortDate && !own){ const t = new Date(m.sortDate); if(!isNaN(t)) sd = t; }
     if(m.sectionName && Array.isArray(sections)){
       const norm = x => String(x||'').replace(/^[A-Za-z]\.\s*/,'').trim().toLowerCase();
       const sec = sections.find(s => norm(s.name) === norm(m.sectionName));
@@ -6200,13 +6308,16 @@ function applyBundleType(type){
   renderAll();
 }
 
-function categorise(title){
+function keywordSection(title){
   const low=' '+title.toLowerCase()+' ';   // pad so leading/trailing-space keywords (e.g. ' gp ') match
   for(const {sname,kw} of KWS){
     if(kw.some(k=>low.includes(k))){
-      const s=sections.find(s=>s.name===sname); if(s) return s.id;
+      const s=sections.find(s=>s.name===sname); if(s) return s;
     }
   }
+}
+function categorise(title){
+  const hit=keywordSection(title); if(hit) return hit.id;
   // Fallback: the 'Unassigned' section if the proforma has one (added 2026-05-01),
   // else the last section in the list.
   const unassigned = sections.find(s => s.name === 'Unassigned');
@@ -6264,6 +6375,7 @@ async function handleFiles(files){
       pageCount=pdf.getPageCount();
       sourceBookmarks=getSourceBookmarks(pdf);
       _smd=window.ifyiReadDyi(pdf,file.name);
+      window.ifyiReadDocTag(pdf,file);
     }catch(e){error='unreadable';}
     const _dm=(typeof window.ifyiResolveDocMeta==='function')?window.ifyiResolveDocMeta(file,categorise(cleanTitle),displayDate,sortDate,sections,cleanTitle):{sectionId:categorise(cleanTitle),displayDate,sortDate,cleanTitle};
     // Folder drop: a first-level subfolder name overrides keyword routing.
@@ -7145,7 +7257,7 @@ async function getPartBPlaceholder(){
 }
 
 async function buildBundle(){
-  if(!window.ifyiDyiCheck(docs)) return;
+  if(!window.ifyiDyiCheck(docs)||!window.ifyiNameCheck(docs,sections)) return;
   const {PDFDocument}=PDFLib;
   const appealNo=document.getElementById('appeal-iAppeal').value.trim();
   const appellant=document.getElementById('appeal-iAppellant').value.trim();
@@ -7324,6 +7436,7 @@ async function buildBundle(){
 
     if(_P) await _P.set(70, 'Adding page numbers\u2026');
     setStatus('Adding page numbers…');
+    window.ifyiStartStamps(finalDoc,ciPages);
     await addPageNums(finalDoc,ciPages,relocateSet);
     await gmiauApplyOverlays(finalDoc, pdfFont, ciPages);
 
@@ -7382,8 +7495,8 @@ async function buildBundle(){
       // the documents (RB 2026-11-29).
       const _bkSession=Object.assign(_buildSessionObject(),
         (typeof window.ifyiCaseDetailsSnapshot==='function')?{caseDetails:window.ifyiCaseDetailsSnapshot()}:{});
-      const _bkPdfs=new Map();
-      for(const _d of docs){ if(!_d._synthetic && _d.file) _bkPdfs.set(_d.file.name,_d.file); }
+      const _bkPdfs=new Map(), _bkNames=window.ifyiSavedNames(docs.filter(d=>!d._synthetic));
+      for(const [_d,_n] of _bkNames) _bkPdfs.set(_n,_d.file);
       await GmiauBundleIO.downloadBundleFile(_bkSession, _bkPdfs, `${_slug}-${appealNo.replace(/\//g,'-').replace(/\s*(?:[,;&]|\band\b)\s*/gi,'+')} backup`);
       setStatus(`✓  Bundle ready: ${docOrder.length} documents, ${finalDoc.getPageCount()} pages (+ JSON backup)`,'ok');
     }catch(_e){ console.warn('auto JSON backup failed', _e); }
@@ -7477,11 +7590,10 @@ function _b64decode(str){
 async function getToolState(){
   const session = _buildSessionObject();
   const pdfs = {};
-  for(const doc of docs){
-    if(doc._synthetic || !doc.file) continue;
+  for(const [doc,savedName] of window.ifyiSavedNames(docs.filter(d=>!d._synthetic))){
     try {
       const buf = await doc.file.arrayBuffer();
-      pdfs[doc.file.name] = _b64encode(buf);
+      pdfs[savedName] = _b64encode(buf);
     } catch(e){ console.warn('getToolState: failed to encode', doc.file?.name, e); }
   }
   return Object.assign({}, session, { _pdfs: pdfs });
@@ -7501,6 +7613,7 @@ async function loadToolState(state){
 }
 
 function _buildSessionObject(){
+  const _names=window.ifyiSavedNames(docs.filter(d=>!d._synthetic));
   const moObj={};
   manualOrder.forEach((order,sid)=>{ moObj[sid]=order; });
   return {
@@ -7516,7 +7629,7 @@ function _buildSessionObject(){
       id:d.id,rawName:d.rawName,cleanTitle:d.cleanTitle,
       displayDate:d.displayDate,
       sortDate:d.sortDate?d.sortDate.toISOString():null,
-      sectionId:d.sectionId,filename:d.file?.name||null,
+      sectionId:d.sectionId,filename:_names.get(d)||null,
     })),
     manualOrder:moObj,
   };
@@ -7536,9 +7649,7 @@ async function exportSession(){
     try{
       setStatus('Building bundle file…');
       const pdfs=new Map();
-      for(const doc of docs){
-        if(!doc._synthetic && doc.file) pdfs.set(doc.file.name,doc.file);
-      }
+      for(const [doc,savedName] of window.ifyiSavedNames(docs.filter(d=>!d._synthetic))) pdfs.set(savedName,doc.file);
       await GmiauBundleIO.downloadBundleFile(session, pdfs, dirName);
       setStatus('\u2713  Downloaded '+dirName+'.json \u2014 '+pdfs.size+' PDF(s) embedded','ok');
     }catch(e){
@@ -7552,10 +7663,9 @@ async function exportSession(){
     const encDir=await parentDir.getDirectoryHandle(dirName,{create:true});
     setStatus('Exporting PDFs…');
     let written=0;
-    for(const doc of docs){
-      if(doc._synthetic||!doc.file) continue;
+    for(const [doc,savedName] of window.ifyiSavedNames(docs.filter(d=>!d._synthetic))){
       const buf=await doc.file.arrayBuffer();
-      const fh=await encDir.getFileHandle(doc.file.name,{create:true});
+      const fh=await encDir.getFileHandle(savedName,{create:true});
       const w=await fh.createWritable(); await w.write(buf); await w.close();
       written++;
     }
@@ -7660,6 +7770,8 @@ window.tools['appeal'] = {
   // bundle's own sections and no docs, which wipes the sidebar, then feeds the
   // split PDFs through handleFiles so dates and section hints resolve as usual.
   applySession: typeof _applySession === 'function' ? _applySession : null,
+  sections:  () => sections,
+  describe:  () => window.ifyiDescribeTab(sections, docs, buildPlan, keywordSection),
 };
 
 // ─── Expose namespaced HTML handlers on window. Functions live in the
@@ -8568,19 +8680,22 @@ function applyCaseType(type){
   renderAll();
 }
 
-function categorise(title,rawName){
+function keywordSection(title,rawName){
   // Exhibit-labelled files (e.g. VM-001 Witness Statement.pdf) go straight to
   // New Evidence when the active proforma has that section.
   if(rawName && /\b[A-Za-z]{1,4}-\d+\b/.test(rawName)){
     const ne=sections.find(s=>s.name==='New Evidence');
-    if(ne) return ne.id;
+    if(ne) return ne;
   }
   const low=title.toLowerCase();
   for(const {sname,kw} of _activeKws){
     if(kw.some(k=>low.includes(k))){
-      const s=sections.find(s=>s.name===sname); if(s) return s.id;
+      const s=sections.find(s=>s.name===sname); if(s) return s;
     }
   }
+}
+function categorise(title,rawName){
+  const hit=keywordSection(title,rawName); if(hit) return hit.id;
   return (window.ifyiLastSection(sections)||sections[0]).id;
 }
 
@@ -8634,6 +8749,7 @@ async function handleFiles(files){
       pageCount=pdf.getPageCount();
       sourceBookmarks=getSourceBookmarks(pdf);
       _smd=window.ifyiReadDyi(pdf,file.name);
+      window.ifyiReadDocTag(pdf,file);
     }catch(e){error='unreadable';}
     const _dm=(typeof window.ifyiResolveDocMeta==='function')?window.ifyiResolveDocMeta(file,categorise(cleanTitle,stem),displayDate,sortDate,sections,cleanTitle):{sectionId:categorise(cleanTitle,stem),displayDate,sortDate,cleanTitle};
     // Folder drop: a first-level subfolder name overrides keyword routing.
@@ -9578,7 +9694,7 @@ function buildPlan(ciPages){
 // ── Main build ───────────────────────────────────────────────────────
 
 async function buildBundle(){
-  if(!window.ifyiDyiCheck(docs)) return;
+  if(!window.ifyiDyiCheck(docs)||!window.ifyiNameCheck(docs,sections)) return;
   const {PDFDocument}=PDFLib;
   const appealNo=document.getElementById('application-iAppeal').value.trim();
   const appellant=document.getElementById('application-iAppellant').value.trim();
@@ -9715,7 +9831,8 @@ async function buildBundle(){
     if(document.getElementById('application-iPaginate')?.checked!==false){
       if(_P) await _P.set(70, 'Adding page numbers\u2026');
     setStatus('Adding page numbers…');
-      await addPageNums(finalDoc,ciPages,relocateSet);
+      window.ifyiStartStamps(finalDoc,ciPages);
+    await addPageNums(finalDoc,ciPages,relocateSet);
     }
     // Overlays apply regardless of pagination: caseworker may want a
     // DRAFT watermark on a non-paginated working copy.
@@ -9780,8 +9897,8 @@ async function buildBundle(){
       // the documents (RB 2026-11-29).
       const _bkSession=Object.assign(_buildSessionObject(),
         (typeof window.ifyiCaseDetailsSnapshot==='function')?{caseDetails:window.ifyiCaseDetailsSnapshot()}:{});
-      const _bkPdfs=new Map();
-      for(const _d of docs){ if(!_d._synthetic && _d.file) _bkPdfs.set(_d.file.name,_d.file); }
+      const _bkPdfs=new Map(), _bkNames=window.ifyiSavedNames(docs.filter(d=>!d._synthetic));
+      for(const [_d,_n] of _bkNames) _bkPdfs.set(_n,_d.file);
       await GmiauBundleIO.downloadBundleFile(_bkSession, _bkPdfs, `${_slug}-${appealNo.replace(/\//g,'-').replace(/\s*(?:[,;&]|\band\b)\s*/gi,'+')} backup`);
       setStatus(`✓  Bundle ready: ${docOrder.length} documents, ${finalDoc.getPageCount()} pages (+ JSON backup)`,'ok');
     }catch(_e){ console.warn('auto JSON backup failed', _e); }
@@ -9868,11 +9985,10 @@ function _b64decode(str){
 async function getToolState(){
   const session = _buildSessionObject();
   const pdfs = {};
-  for(const doc of docs){
-    if(doc._synthetic || !doc.file) continue;
+  for(const [doc,savedName] of window.ifyiSavedNames(docs.filter(d=>!d._synthetic))){
     try {
       const buf = await doc.file.arrayBuffer();
-      pdfs[doc.file.name] = _b64encode(buf);
+      pdfs[savedName] = _b64encode(buf);
     } catch(e){ console.warn('getToolState: failed to encode', doc.file?.name, e); }
   }
   return Object.assign({}, session, { _pdfs: pdfs });
@@ -9892,6 +10008,7 @@ async function loadToolState(state){
 }
 
 function _buildSessionObject(){
+  const _names=window.ifyiSavedNames(docs.filter(d=>!d._synthetic));
   const moObj={};
   manualOrder.forEach((order,sid)=>{ moObj[sid]=order; });
   return {
@@ -9910,7 +10027,7 @@ function _buildSessionObject(){
       id:d.id,rawName:d.rawName,cleanTitle:d.cleanTitle,
       displayDate:d.displayDate,
       sortDate:d.sortDate?d.sortDate.toISOString():null,
-      sectionId:d.sectionId,filename:d.file?.name||null,
+      sectionId:d.sectionId,filename:_names.get(d)||null,
     })),
     manualOrder:moObj,
   };
@@ -9930,9 +10047,7 @@ async function exportSession(){
     try{
       setStatus('Building bundle file…');
       const pdfs=new Map();
-      for(const doc of docs){
-        if(!doc._synthetic && doc.file) pdfs.set(doc.file.name,doc.file);
-      }
+      for(const [doc,savedName] of window.ifyiSavedNames(docs.filter(d=>!d._synthetic))) pdfs.set(savedName,doc.file);
       await GmiauBundleIO.downloadBundleFile(session, pdfs, dirName);
       setStatus('\u2713  Downloaded '+dirName+'.json \u2014 '+pdfs.size+' PDF(s) embedded','ok');
     }catch(e){
@@ -9946,10 +10061,9 @@ async function exportSession(){
     const encDir=await parentDir.getDirectoryHandle(dirName,{create:true});
     setStatus('Exporting PDFs…');
     let written=0;
-    for(const doc of docs){
-      if(doc._synthetic||!doc.file) continue;
+    for(const [doc,savedName] of window.ifyiSavedNames(docs.filter(d=>!d._synthetic))){
       const buf=await doc.file.arrayBuffer();
-      const fh=await encDir.getFileHandle(doc.file.name,{create:true});
+      const fh=await encDir.getFileHandle(savedName,{create:true});
       const w=await fh.createWritable(); await w.write(buf); await w.close();
       written++;
     }
@@ -10048,6 +10162,8 @@ window.tools['application'] = {
   // bundle's own sections and no docs, which wipes the sidebar, then feeds the
   // split PDFs through handleFiles so dates and section hints resolve as usual.
   applySession: typeof _applySession === 'function' ? _applySession : null,
+  sections:  () => sections,
+  describe:  () => window.ifyiDescribeTab(sections, docs, buildPlan, keywordSection),
 };
 
 // ─── Expose namespaced HTML handlers on window. Functions live in the
@@ -10666,13 +10782,16 @@ function _jrResolvedKws(){
 let sections=_jrResolvedSecs().map(s=>({...s,id:uid(),sortMode:'upload'}));
 let docs=[];
 
-function categorise(title){
+function keywordSection(title){
   const low=title.toLowerCase();
   for(const {sname,kw} of _jrResolvedKws()){
     if(kw.some(k=>low.includes(k))){
-      const s=sections.find(s=>s.name===sname); if(s) return s.id;
+      const s=sections.find(s=>s.name===sname); if(s) return s;
     }
   }
+}
+function categorise(title){
+  const hit=keywordSection(title); if(hit) return hit.id;
   return (window.ifyiLastSection(sections)||sections[0]).id;
 }
 
@@ -10726,6 +10845,7 @@ async function handleFiles(files){
       pageCount=pdf.getPageCount();
       sourceBookmarks=getSourceBookmarks(pdf);
       _smd=window.ifyiReadDyi(pdf,file.name);
+      window.ifyiReadDocTag(pdf,file);
     }catch(e){error='unreadable';}
     const _dm=(typeof window.ifyiResolveDocMeta==='function')?window.ifyiResolveDocMeta(file,categorise(cleanTitle),displayDate,sortDate,sections,cleanTitle):{sectionId:categorise(cleanTitle),displayDate,sortDate,cleanTitle};
     // Folder drop: a first-level subfolder name overrides keyword routing.
@@ -11900,7 +12020,7 @@ function buildPlan(ciPages){
 // ── Main build ───────────────────────────────────────────────────────
 
 async function buildBundle(){
-  if(!window.ifyiDyiCheck(docs)) return;
+  if(!window.ifyiDyiCheck(docs)||!window.ifyiNameCheck(docs,sections)) return;
   const {PDFDocument}=PDFLib;
   const appealNo=document.getElementById('jr-iAppeal').value.trim();
   const appellant=document.getElementById('jr-iAppellant').value.trim();
@@ -12037,6 +12157,7 @@ async function buildBundle(){
 
     if(_P) await _P.set(70, 'Adding page numbers\u2026');
     setStatus('Adding page numbers…');
+    window.ifyiStartStamps(finalDoc,ciPages);
     await addPageNums(finalDoc,ciPages,relocateSet);
     await gmiauApplyOverlays(finalDoc, pdfFont, ciPages);
 
@@ -12103,8 +12224,8 @@ async function buildBundle(){
     try{
       const _bkSession=Object.assign(_buildSessionObject(),
         (typeof window.ifyiCaseDetailsSnapshot==='function')?{caseDetails:window.ifyiCaseDetailsSnapshot()}:{});
-      const _bkPdfs=new Map();
-      for(const _d of docs){ if(!_d._synthetic && _d.file) _bkPdfs.set(_d.file.name,_d.file); }
+      const _bkPdfs=new Map(), _bkNames=window.ifyiSavedNames(docs.filter(d=>!d._synthetic));
+      for(const [_d,_n] of _bkNames) _bkPdfs.set(_n,_d.file);
       await GmiauBundleIO.downloadBundleFile(_bkSession, _bkPdfs, a.download.replace(/\.pdf$/i,'')+' backup');
       setStatus(`✓  Bundle ready: ${docOrder.length} documents, ${finalDoc.getPageCount()} pages (+ JSON backup)`,'ok');
     }catch(_e){ console.warn('auto JSON backup failed', _e); }
@@ -12128,6 +12249,7 @@ async function buildBundle(){
 // Build a JSON-serialisable session object from current state. Pulled
 // out of exportSession 2026-05-02 so getToolState / Stage 6 can reuse it.
 function _buildSessionObject(){
+  const _names=window.ifyiSavedNames(docs.filter(d=>!d._synthetic));
   const moObj={};
   manualOrder.forEach((order,sid)=>{ moObj[sid]=order; });
   return {
@@ -12145,7 +12267,7 @@ function _buildSessionObject(){
       id:d.id,rawName:d.rawName,cleanTitle:d.cleanTitle,
       displayDate:d.displayDate,
       sortDate:d.sortDate?d.sortDate.toISOString():null,
-      sectionId:d.sectionId,filename:d.file?.name||null,
+      sectionId:d.sectionId,filename:_names.get(d)||null,
     })),
     manualOrder:moObj,
   };
@@ -12210,11 +12332,10 @@ function _b64decode(str){
 async function getToolState(){
   const session = _buildSessionObject();
   const pdfs = {};
-  for(const doc of docs){
-    if(doc._synthetic || !doc.file) continue;
+  for(const [doc,savedName] of window.ifyiSavedNames(docs.filter(d=>!d._synthetic))){
     try {
       const buf = await doc.file.arrayBuffer();
-      pdfs[doc.file.name] = _b64encode(buf);
+      pdfs[savedName] = _b64encode(buf);
     } catch(e){ console.warn('getToolState: failed to encode', doc.file?.name, e); }
   }
   return Object.assign({}, session, { _pdfs: pdfs });
@@ -12246,10 +12367,9 @@ async function exportSession(){
     const encDir=await parentDir.getDirectoryHandle(dirName,{create:true});
     setStatus('Exporting PDFs…');
     let written=0;
-    for(const doc of docs){
-      if(doc._synthetic||!doc.file) continue;
+    for(const [doc,savedName] of window.ifyiSavedNames(docs.filter(d=>!d._synthetic))){
       const buf=await doc.file.arrayBuffer();
-      const fh=await encDir.getFileHandle(doc.file.name,{create:true});
+      const fh=await encDir.getFileHandle(savedName,{create:true});
       const w=await fh.createWritable(); await w.write(buf); await w.close();
       written++;
     }
@@ -12335,6 +12455,8 @@ window.tools['jr'] = {
   // bundle's own sections and no docs, which wipes the sidebar, then feeds the
   // split PDFs through handleFiles so dates and section hints resolve as usual.
   applySession: typeof _applySession === 'function' ? _applySession : null,
+  sections:  () => sections,
+  describe:  () => window.ifyiDescribeTab(sections, docs, buildPlan, keywordSection),
 };
 
 // ─── Expose namespaced HTML handlers on window. Functions live in the
@@ -13077,13 +13199,16 @@ let docs=[];
 // customMasthead instead.
 function applyBundleType(_type){ return; }
 
-function categorise(title){
+function keywordSection(title){
   const low=' '+title.toLowerCase()+' ';   // pad so leading/trailing-space keywords (e.g. ' gp ') match
   for(const {sname,kw} of KWS){
     if(kw.some(k=>low.includes(k))){
-      const s=sections.find(s=>s.name===sname); if(s) return s.id;
+      const s=sections.find(s=>s.name===sname); if(s) return s;
     }
   }
+}
+function categorise(title){
+  const hit=keywordSection(title); if(hit) return hit.id;
   // Fallback: the 'Unassigned' section if the proforma has one (added 2026-05-01),
   // else the last section in the list.
   const unassigned = sections.find(s => s.name === 'Unassigned');
@@ -13141,6 +13266,7 @@ async function handleFiles(files){
       pageCount=pdf.getPageCount();
       sourceBookmarks=getSourceBookmarks(pdf);
       _smd=window.ifyiReadDyi(pdf,file.name);
+      window.ifyiReadDocTag(pdf,file);
     }catch(e){error='unreadable';}
     const _dm=(typeof window.ifyiResolveDocMeta==='function')?window.ifyiResolveDocMeta(file,categorise(cleanTitle),displayDate,sortDate,sections,cleanTitle):{sectionId:categorise(cleanTitle),displayDate,sortDate,cleanTitle};
     // Folder drop: a first-level subfolder name overrides keyword routing.
@@ -14014,7 +14140,7 @@ async function getPartBPlaceholder(){
 }
 
 async function buildBundle(){
-  if(!window.ifyiDyiCheck(docs)) return;
+  if(!window.ifyiDyiCheck(docs)||!window.ifyiNameCheck(docs,sections)) return;
   const {PDFDocument}=PDFLib;
   const appealNo=document.getElementById('custom-iAppeal').value.trim();
   const appellant=document.getElementById('custom-iAppellant').value.trim();
@@ -14172,6 +14298,7 @@ async function buildBundle(){
 
     if(_P) await _P.set(70, 'Adding page numbers\u2026');
     setStatus('Adding page numbers…');
+    window.ifyiStartStamps(finalDoc,ciPages);
     await addPageNums(finalDoc,ciPages,relocateSet);
     await gmiauApplyOverlays(finalDoc, pdfFont, ciPages);
 
@@ -14225,8 +14352,8 @@ async function buildBundle(){
     try{
       const _bkSession=Object.assign(_buildSessionObject(),
         (typeof window.ifyiCaseDetailsSnapshot==='function')?{caseDetails:window.ifyiCaseDetailsSnapshot()}:{});
-      const _bkPdfs=new Map();
-      for(const _d of docs){ if(!_d._synthetic && _d.file) _bkPdfs.set(_d.file.name,_d.file); }
+      const _bkPdfs=new Map(), _bkNames=window.ifyiSavedNames(docs.filter(d=>!d._synthetic));
+      for(const [_d,_n] of _bkNames) _bkPdfs.set(_n,_d.file);
       await GmiauBundleIO.downloadBundleFile(_bkSession, _bkPdfs, a.download.replace(/\.pdf$/i,'')+' backup');
       setStatus(`✓  Bundle ready: ${docOrder.length} documents, ${finalDoc.getPageCount()} pages (+ JSON backup)`,'ok');
     }catch(_e){ console.warn('auto JSON backup failed', _e); }
@@ -14311,11 +14438,10 @@ function _b64decode(str){
 async function getToolState(){
   const session = _buildSessionObject();
   const pdfs = {};
-  for(const doc of docs){
-    if(doc._synthetic || !doc.file) continue;
+  for(const [doc,savedName] of window.ifyiSavedNames(docs.filter(d=>!d._synthetic))){
     try {
       const buf = await doc.file.arrayBuffer();
-      pdfs[doc.file.name] = _b64encode(buf);
+      pdfs[savedName] = _b64encode(buf);
     } catch(e){ console.warn('getToolState: failed to encode', doc.file?.name, e); }
   }
   return Object.assign({}, session, { _pdfs: pdfs });
@@ -14335,6 +14461,7 @@ async function loadToolState(state){
 }
 
 function _buildSessionObject(){
+  const _names=window.ifyiSavedNames(docs.filter(d=>!d._synthetic));
   const moObj={};
   manualOrder.forEach((order,sid)=>{ moObj[sid]=order; });
   return {
@@ -14350,7 +14477,7 @@ function _buildSessionObject(){
       id:d.id,rawName:d.rawName,cleanTitle:d.cleanTitle,
       displayDate:d.displayDate,
       sortDate:d.sortDate?d.sortDate.toISOString():null,
-      sectionId:d.sectionId,filename:d.file?.name||null,
+      sectionId:d.sectionId,filename:_names.get(d)||null,
     })),
     manualOrder:moObj,
   };
@@ -14370,9 +14497,7 @@ async function exportSession(){
     try{
       setStatus('Building bundle file…');
       const pdfs=new Map();
-      for(const doc of docs){
-        if(!doc._synthetic && doc.file) pdfs.set(doc.file.name,doc.file);
-      }
+      for(const [doc,savedName] of window.ifyiSavedNames(docs.filter(d=>!d._synthetic))) pdfs.set(savedName,doc.file);
       await GmiauBundleIO.downloadBundleFile(session, pdfs, dirName);
       setStatus('\u2713  Downloaded '+dirName+'.json \u2014 '+pdfs.size+' PDF(s) embedded','ok');
     }catch(e){
@@ -14386,10 +14511,9 @@ async function exportSession(){
     const encDir=await parentDir.getDirectoryHandle(dirName,{create:true});
     setStatus('Exporting PDFs…');
     let written=0;
-    for(const doc of docs){
-      if(doc._synthetic||!doc.file) continue;
+    for(const [doc,savedName] of window.ifyiSavedNames(docs.filter(d=>!d._synthetic))){
       const buf=await doc.file.arrayBuffer();
-      const fh=await encDir.getFileHandle(doc.file.name,{create:true});
+      const fh=await encDir.getFileHandle(savedName,{create:true});
       const w=await fh.createWritable(); await w.write(buf); await w.close();
       written++;
     }
@@ -14465,6 +14589,8 @@ window.tools['custom'] = {
   // bundle's own sections and no docs, which wipes the sidebar, then feeds the
   // split PDFs through handleFiles so dates and section hints resolve as usual.
   applySession: typeof _applySession === 'function' ? _applySession : null,
+  sections:  () => sections,
+  describe:  () => window.ifyiDescribeTab(sections, docs, buildPlan, keywordSection),
 };
 
 // ─── Expose namespaced HTML handlers on window. Functions live in the
@@ -14957,6 +15083,8 @@ window.gmiauBundleNameSlug = function(){
 // since metadata has zero impact on the PDF rendering itself.
 window.gmiauApplyPdfMetadata = function(pdfDoc, ctx){
   if (!pdfDoc || !ctx) return;
+  const anon = ctx.anonymous === undefined ? window.ifyiAnonymous() : ctx.anonymous;
+  const party = anon ? window.ifyiInitials(ctx.partyName) : ctx.partyName;
   try {
     const now = new Date();
     if (ctx.title) pdfDoc.setTitle(String(ctx.title));
@@ -14965,17 +15093,23 @@ window.gmiauApplyPdfMetadata = function(pdfDoc, ctx){
     const subjBits = [];
     if (ctx.matterLabel) subjBits.push(String(ctx.matterLabel));
     if (ctx.ref)         subjBits.push('Ref: ' + String(ctx.ref));
-    if (ctx.partyName)   subjBits.push(String(ctx.partyName));
+    if (party)           subjBits.push(String(party));
     if (subjBits.length) pdfDoc.setSubject(subjBits.join(' · '));
     const author = (typeof shared === 'object' && shared && shared.preparer)
       ? String(shared.preparer).trim() : '';
     if (author) pdfDoc.setAuthor(author);
     // Keywords: flat grep-friendly list (ref / party / matter type / title /
-    // today's ISO date). Skip empties so blanks don't pad the array.
-    const kw = [ctx.ref, ctx.partyName, ctx.matterLabel, ctx.title]
+    // ISO date). Skip empties so blanks don't pad the array. ctx.docDate is the
+    // date of the document itself ('' if it has none): a debundled PDF used to be
+    // given today's, which read as the document's own (RB 2026-12-18).
+    const kw = [ctx.ref, party, ctx.matterLabel, ctx.title]
       .map(s => (s == null ? '' : String(s).trim()))
       .filter(Boolean);
-    kw.push(now.toISOString().slice(0, 10));
+    if (ctx.docDate === undefined) kw.push(now.toISOString().slice(0, 10));
+    else if (ctx.docDate){
+      const d = window.ifyiParseGbDate(ctx.docDate), z = n => String(n).padStart(2, '0');
+      kw.push(d ? `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}` : String(ctx.docDate));
+    }
     if (kw.length) pdfDoc.setKeywords(kw);
     pdfDoc.setCreator(ctx.creator || 'GMIAU Toolkit');
     pdfDoc.setProducer('GMIAU Toolkit');
@@ -17965,7 +18099,7 @@ function _extractSafeFilename(t){
     .replace(/[\/\\?%*:|"<>]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-  return cleaned || 'exhibit';
+  return cleaned.slice(0, 150).trim() || 'exhibit';
 }
 function _extractEscHtml(s){
   return String(s == null ? '' : s)
@@ -18301,7 +18435,7 @@ function renderExtractPane(){
   extractPaneEl.innerHTML = `
     <h2>Debundle</h2>
     <div class="extract-intro">
-      Drops a case-bundle PDF, reads its bookmark tree, and gives its documents back to you, loaded straight into the builder to fix and rebundle, or saved as a ZIP. Choose <strong>By document</strong> for one PDF per exhibit (the round-trip of the build flow) or <strong>By section</strong> for one flat PDF per index section. Bookmark titles become the names, so <code>RB-001 - Links</code> becomes <code>RB-001 Links</code>. Edit any title in the table first, or untick or remove a row you do not want back: the builder follows the table. Loading into the builder <strong>replaces</strong> the bundle tab it belongs to: the bundle's own sections and documents go in, whatever was there goes out, and a bundle built here brings its Case Details back with it.
+      Drops a case-bundle PDF, reads its bookmark tree, and gives its documents back to you, loaded straight into the builder to fix and rebundle, or saved as a ZIP. Choose <strong>By document</strong> for one PDF per exhibit (the round-trip of the build flow) or <strong>By section</strong> for one flat PDF per index section. The ZIP has a numbered folder for each section, and each PDF remembers its title, date and section, so a folder drop puts them back. Bookmark titles become the names, so <code>RB-001 - Links</code> becomes <code>RB-001 Links</code>. Edit any title in the table first, or untick or remove a row you do not want back: the builder follows the table. Loading into the builder <strong>replaces</strong> the bundle tab it belongs to: the bundle's own sections and documents go in, whatever was there goes out, and a bundle built here brings its Case Details back with it.
     </div>
     <div class="extract-intro">
       <strong>Consolidating:</strong> drop two or more bundles (for example the Home Office bundle and the appellant's bundle) and they load into the builder as one. Sections with the same name are merged, each bundle's documents in turn; the Case Details come from the first bundle that carries them. A document that is in both bundles is flagged and the later copy is unticked, so it goes in once: tick it to keep both.
@@ -18391,6 +18525,47 @@ function _extractLog(msg, cls){
   el.appendChild(span);
   el.scrollTop = el.scrollHeight;
 }
+// Where each document goes in the ZIP: a numbered folder for its section, and a
+// name starting with its date (240120 Witness Statement), so a folder drop or
+// gmiau-bundle puts it back. Files are numbered only where their names alone
+// would not keep the bundle's order. The tag holds the exact details.
+// parts: [{ b, rows, manifest }]. More than one = merged, as Load into builder
+// does it: sections by name, in the order they first appear, each bundle in turn.
+function _extractZipPlan(parts){
+  const z = n => String(n).padStart(2, '0');
+  const nat = (x, y) => x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' });
+  const groups = new Map(), out = new Map();
+  for (const { b, rows, manifest } of parts){
+  const docs = b.documents || [];
+  const use = !!(manifest && manifest.docs.length === docs.length);
+  const plan = _debundleSectionPlan(manifest, use, rows, b);
+  for (const e of rows){
+    const i = docs.findIndex(d => d.pageStart === e.pageStart && d.pageEnd === e.pageEnd);
+    const md = use && i >= 0 ? manifest.docs[i] : null;
+    const typed = i >= 0 && docs[i].title !== e.title;
+    const title = md ? (typed ? e.title : md.cleanTitle || e.title) : null;
+    const section = (md ? md.sectionName && plan && plan.nameFor(md, e) : plan && plan.nameFor(null, e)) || '';
+    let name = _extractSafeFilename(title || e.title);
+    const when = md && md.displayDate ? window.ifyiParseGbDate(md.displayDate) : null;
+    if (when && when.getFullYear() >= 2000 && when.getFullYear() < 2050)
+      name = `${z(when.getFullYear() % 100)}${z(when.getMonth() + 1)}${z(when.getDate())} ${name}`;
+    else if (md && md.displayDate) name += ' ' + _extractSafeFilename(md.displayDate.replace(/\//g, '-'));
+    const key = _debundleNormSection(section);
+    if (!groups.has(key)) groups.set(key, { section, list: [] });
+    const g = groups.get(key);
+    g.list.push({ e, name, tag: { title, date: (md && md.displayDate) || null, sort: (md && md.sortDate) || null, section: g.section } });
+  }
+  }
+  let n = 0;
+  for (const { section, list } of groups.values()){
+    const folder = section ? _extractSafeFilename(section).replace(/[. ]+$/, '') : '';
+    const dir = folder ? `${z(++n)} ${folder}` : '';
+    const names = list.map(x => x.name);
+    const number = names.some((x, k) => (k && nat(names[k - 1], x) >= 0) || window.gmiauSplitFileNumber(x).num != null);
+    list.forEach((x, k) => out.set(x.e, { dir, name: number ? `${z(k + 1)} ${x.name}` : x.name, tag: { ...x.tag, folder } }));
+  }
+  return out;
+}
 async function _extractRun(){
   const s = extractState;
   const picked = s.entries.filter(e => e.include);
@@ -18419,19 +18594,30 @@ async function _extractRun(){
     _extractLog(`${picked.length} ${_noun}${pl(picked.length)} from ${s.bundles.length} bundle${pl(s.bundles.length)}`);
     const zip = new JSZip();
     const top = zip.folder(folderName);
+    // s.merge: one set of section folders for all the bundles (gmiau-bundle --consolidate).
+    const merge = multi && s.merge === true, parts = [];
     for (const b of s.bundles){
       const rows = picked.filter(e => e.bundle === b);
       if (!rows.length) continue;
       const src = await PDFDocument.load(b.bytes, { ignoreEncryption: true });
-      const folder = multi ? top.folder(stemOf(b)) : top;
+      parts.push({ b, rows, src, manifest: window.ifyiReadBundleManifest(src) });
+    }
+    const mergedPlan = merge ? _extractZipPlan(parts) : null, mergedNames = new Map();
+    for (const { b, rows, src, manifest } of parts){
+      const folder = multi && !merge ? top.folder(stemOf(b)) : top;
       _extractLog(`Source loaded: ${b.file.name}, ${b.pageCount} page${pl(b.pageCount)}, ${rows.length} ${_noun}${pl(rows.length)}`);
-      const usedNames = new Map();
+      const plan = mergedPlan || (s.granularity === 'document' ? _extractZipPlan([{ b, rows, manifest }]) : null);
+      let _stamps = 0;
+      // Whose bundle this is comes from the bundle, never from the case on screen.
+      const cs = (manifest && manifest.case && manifest.case.shared) || {};
+      const usedNames = merge ? mergedNames : new Map();
       for (const entry of rows){
-        const baseName = _extractSafeFilename(entry.title);
-        let filename = baseName + '.pdf';
-        const count = (usedNames.get(baseName) || 0) + 1;
-        usedNames.set(baseName, count);
-        if (count > 1) filename = `${baseName} (${count}).pdf`;
+        const at = plan ? plan.get(entry) : { dir: '', name: _extractSafeFilename(entry.title) };
+        let filename = at.name + '.pdf';
+        const _nameKey = (at.dir + '/' + at.name).toLowerCase();
+        const count = (usedNames.get(_nameKey) || 0) + 1;
+        usedNames.set(_nameKey, count);
+        if (count > 1) filename = `${at.name} (${count}).pdf`;
         if (entry.pageStart < 0 || entry.pageEnd >= b.pageCount || entry.pageStart > entry.pageEnd){
           _extractLog(`✗ ${filename}: invalid page range (${entry.pageStart + 1}–${entry.pageEnd + 1})`, 'err');
           continue;
@@ -18441,19 +18627,24 @@ async function _extractRun(){
         // main bundle build, with title overridden to the exhibit title and
         // ref/party pulled from shared so the PDF Properties stays useful.
         window.gmiauApplyPdfMetadata?.(out, {
-          title: entry.title,
-          ref: (typeof shared === 'object' && shared) ? (shared.matter || '') : '',
-          partyName: (typeof shared === 'object' && shared) ? (shared.name || '') : '',
+          title: at.tag ? (at.tag.title || entry.title) : entry.title,
+          ref: cs.matter || '',
+          partyName: cs.name || '',
+          anonymous: ['requested', 'made'].includes(cs.anonymity),
+          docDate: (at.tag && at.tag.date) || '',
           creator: 'GMIAU Bundle Builder',
         });
         const indices = [];
         for (let p = entry.pageStart; p <= entry.pageEnd; p++) indices.push(p);
         const copied = await out.copyPages(src, indices);
         for (const pg of copied) out.addPage(pg);
+        _stamps += window.ifyiDropStamps(copied);
+        if (at.tag) window.ifyiWriteDocTag(out, { ...at.tag, file: filename });
         const bytes = await out.save();
-        folder.file(filename, bytes);
-        _extractLog(`• ${filename}, pages ${entry.pageStart + 1}–${entry.pageEnd + 1} (${(bytes.byteLength / 1024).toFixed(0)} KB)`, 'ok');
+        (at.dir ? folder.folder(at.dir) : folder).file(filename, bytes);
+        _extractLog(`• ${at.dir ? at.dir + '/' : ''}${filename}, pages ${entry.pageStart + 1}–${entry.pageEnd + 1} (${(bytes.byteLength / 1024).toFixed(0)} KB)`, 'ok');
       }
+      if (manifest && !_stamps) _extractLog(`${b.file.name}: its pages carry the old bundle's numbers, as it was made before Debundle could take them off. Set page numbers to cover the old ones when you rebundle.`, 'warn');
     }
     _extractLog('Packaging ZIP…');
     const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
@@ -18587,6 +18778,7 @@ async function _extractToBuilder(){
       const splitEntries = (useManifest && !rowsAreDocs)
         ? b.documents.filter(d => rows.some(r => d.pageStart >= r.pageStart && d.pageStart <= r.pageEnd))
         : rows;
+      let _stamps = 0;
       const mdByPages = new Map(), titleByPages = new Map();
       (b.documents || []).forEach((d, i) => {
         const k = d.pageStart + ':' + d.pageEnd;
@@ -18636,6 +18828,7 @@ async function _extractToBuilder(){
         for (let p = entry.pageStart; p <= entry.pageEnd; p++) indices.push(p);
         const copied = await out.copyPages(src, indices);
         for (const pg of copied) out.addPage(pg);
+        _stamps += window.ifyiDropStamps(copied);
         const bytes = await out.save();
         const file = new File([bytes], filename, { type: 'application/pdf' });
         // _ifyiMeta is read by ifyiResolveDocMeta inside each tab's handleFiles,
@@ -18652,6 +18845,7 @@ async function _extractToBuilder(){
         files.push(file);
         _extractLog(`• ${filename}, pages ${entry.pageStart + 1}–${entry.pageEnd + 1}${md ? ' ✓' : ''}`, 'ok');
       }
+      if (manifest && !_stamps) _extractLog(`${b.file.name}: its pages carry the old bundle's numbers, as it was made before Debundle could take them off. Set page numbers to cover the old ones when you rebundle.`, 'warn');
     }
     if (!files.length){ _extractLog('Nothing to load.', 'err'); return; }
     // Target the last-active build tab if there is one, else the tab that
@@ -18664,6 +18858,7 @@ async function _extractToBuilder(){
     if (caseMeta && typeof window.ifyiApplyBundleCaseMeta === 'function'){
       tab = window.ifyiApplyBundleCaseMeta(caseMeta);
       if (tab) _extractLog(`${multi ? caseFrom.file.name + ' says it' : 'Bundle says it'} is a ${window.ifyiBundleCaseLabel(caseMeta)}; Case Details set to match.`, 'ok');
+      if (tab && caseMeta.namesLeftOut) _extractLog('It was anonymised, so it does not hold the names. Add them in Case Details before you rebundle.', 'warn');
     }
     if (!tab){
       if (unstamped)
