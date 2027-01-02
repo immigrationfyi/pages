@@ -701,7 +701,7 @@ table { max-width: 100%; }
 <script>
 /* inlined from immigrationfyi-tools/scripts/ifyi-settings.js */
 /* ifyi-wipe:start */
-/* "Remove all data from this device" (RB 2026-10-29). One handler for every
+/* "Remove all data from this device" (2026-10-29). One handler for every
  * [data-ifyi-wipe] button: the site footer carries one on every page, the
  * offline copies one in the header. It empties localStorage, sessionStorage,
  * IndexedDB and the offline cache for this origin, then reloads. The site
@@ -1317,7 +1317,7 @@ footer a:hover{text-decoration:underline}
   border-radius:6px!important;background:none!important}
 .ifyi-topbar a.ifyi-brand svg{display:block!important;width:26px!important;height:26px!important;margin:0!important;
   padding:0!important;border:0!important;border-radius:0!important;background:none!important}
-/* The chevron was invisible but still 36px wide (RB 2026-10-26): all:revert
+/* The chevron was invisible but still 36px wide (2026-10-26): all:revert
    wiped its shapes' geometry (width, height, rx and d are CSS properties too),
    hence :not(svg *) above, and its fill and stroke, which reference theme
    variables an attribute can't hold, so they are set here. */
@@ -1329,7 +1329,7 @@ footer a:hover{text-decoration:underline}
   color:var(--dim)!important;font:600 1.02rem/1.3 var(--font-sans,Arial,Helvetica,sans-serif)!important;
   white-space:nowrap!important}
 .ifyi-topbar .ifyi-toolname::before{content:"·";margin-right:14px;color:var(--muted)}
-/* One dropdown in the Tools idiom, pills retired (RB 2026-07-26: the row of
+/* One dropdown in the Tools idiom, pills retired (2026-07-26: the row of
    three read as mess). The ACTIVE page wears the house square inside it. */
 .ifyi-topbar .ifyi-sisters{position:relative!important;display:inline-block!important;
   margin:0 0 0 14px!important;padding:0!important;background:none!important}
@@ -1382,12 +1382,12 @@ footer a:hover{text-decoration:underline}
 .ifyi-topbar .ifyi-tools>div a{display:block!important;margin:0!important;padding:6px 8px!important;background:none!important;border:0!important;border-radius:6px!important;text-decoration:none!important;color:var(--text)!important;font:400 13px/1.3 var(--font-sans,Arial,Helvetica,sans-serif)!important}
 .ifyi-topbar .ifyi-tools>div a:hover{background:var(--accent-dim)!important}
 .ifyi-topbar .ifyi-tools>div b{display:block!important;margin:0!important;padding:6px 8px!important;color:var(--dim)!important;background:var(--surf2)!important;border-radius:6px!important;font:600 13px/1.3 var(--font-sans,Arial,Helvetica,sans-serif)!important}
-/* Phones: the bar wraps rather than running off the screen (RB 2026-10-21,
+/* Phones: the bar wraps rather than running off the screen (2026-10-21,
    Bundle Builder's Tools button sat 82px past the edge). The spacer keeps the
    buttons on the right of whichever line they land on.
    Full width whatever the body's padding (the theme pads body .5rem on phones,
    which inset the bar), and the tool glyph alone, so Tools and Translate stay
-   on the brand's line (RB 2026-10-26: Translate had dropped to a second row). */
+   on the brand's line (2026-10-26: Translate had dropped to a second row). */
 @media (max-width:560px){
   .ifyi-topbar{flex-wrap:wrap!important;gap:8px 10px!important;padding:10px 12px!important;
     width:100vw!important;margin:0 calc(50% - 50vw)!important}
@@ -2043,7 +2043,7 @@ footer[data-ifyi-footer] p{margin:.35em 0!important;padding:0!important;
 </style><footer data-ifyi-footer>
   <p>Free and open source &middot; Safe, secure and offline</p>
 <p><button type="button" data-ifyi-wipe style="font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:999px;padding:4px 14px;cursor:pointer">Remove all data from this device</button></p><script data-ifyi-wipe-js>/* ifyi-wipe:start */
-/* "Remove all data from this device" (RB 2026-10-29). One handler for every
+/* "Remove all data from this device" (2026-10-29). One handler for every
  * [data-ifyi-wipe] button: the site footer carries one on every page, the
  * offline copies one in the header. It empties localStorage, sessionStorage,
  * IndexedDB and the offline cache for this origin, then reloads. The site
@@ -3755,7 +3755,7 @@ header:not(.ifyi-topbar):not(:has(button:not(#theme-toggle):not([hidden]), input
 <script data-ifyi-cs-share>
 (function(){
   var KEY = 'ifyi_case_summary_shared';
-  // Until the tab closes only (RB 2026-10-29). A copy an older build saved
+  // Until the tab closes only (2026-10-29). A copy an older build saved
   // for good is moved into this tab and deleted.
   try { var _old = localStorage.getItem(KEY);
         if (_old !== null){ if (sessionStorage.getItem(KEY) === null) sessionStorage.setItem(KEY, _old);
@@ -3871,7 +3871,7 @@ header:not(.ifyi-topbar):not(:has(button:not(#theme-toggle):not([hidden]), input
     var p = document.createElement('p');
     p.id = 'ifyi-clear-client';
     // Danger zone at the FOOT of the pane, right-aligned, clear of the form
-    // (RB 2026-07-26: the top-left placement was in the way).
+    // (2026-07-26: the top-left placement was in the way).
     p.style.cssText = 'margin:26px 0 6px;padding-top:14px;text-align:right;' +
       'border-top:1px solid var(--border,#345)';
     var b = document.createElement('button');

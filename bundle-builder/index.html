@@ -730,7 +730,7 @@ table { max-width: 100%; }
 <script>window.GMIAU_BRANDING = {"headings": "#23496a", "lines": "#8bd026", "logo": true};</script>
 <script>
 /* front-pages-shared.js: the front page, case summary and index, drawn once
- * for every tool (RB 2026-12-19: "all of the tools should create the same").
+ * for every tool (2026-12-19: "all of the tools should create the same").
  *
  * Tools drop `<!-- @@FRONT_PAGES@@ -->` in <head>; build-all-offline.py puts
  * this file there. At runtime: window.GmiauFrontPages.
@@ -2118,7 +2118,7 @@ async function _gmiauRunQpdf(args, inputBytes) {
 // allowed (so the user can print working copies); accessibility allowed
 // (screen readers + assistive tech). Caller passes through the bytes
 // untouched if neither password is set.
-// Repair a PDF pdf-lib cannot merge (RB 2026-10-29): qpdf takes off any
+// Repair a PDF pdf-lib cannot merge (2026-10-29): qpdf takes off any
 // encryption that needs no password and rewrites every stream it can decode
 // with a standard wrapper. "Unknown compression method in flate stream" was
 // the symptom: scanner and Word output that viewers tolerate and pdf-lib not.
@@ -2257,12 +2257,12 @@ function gmiauWinAnsiSafe(text){
     .replace(/[­​‌‍⁠﻿]/g, ''); // soft hyphen + zero-width chars → removed
 }
 // ─────────────────────────────────────────────────────────────────────────
-// Images to A4 (RB 2026-08-09). A photo or scan dropped in alongside the PDFs
+// Images to A4 (2026-08-09). A photo or scan dropped in alongside the PDFs
 // becomes a one-page A4 PDF *before* the intake filter sees it, so sectioning,
 // dating, pagination, bookmarks, the index and the opt-in OCR pass below are
 // all untouched: they still only ever see PDFs.
 //
-// Ported from document-scanner.html downloadPDF (RB 2026-07-26): always
+// Ported from document-scanner.html downloadPDF (2026-07-26): always
 // portrait A4, scaled to FIT inside the margins, centred, aspect preserved,
 // never cropped, never stretched. Two deliberate differences from that copy:
 //   - the scale is capped at 1, so a small image sits at native size instead of
@@ -2319,7 +2319,7 @@ async function _ifyiImageToA4Page(pdfDoc, file){
 // A file that cannot be decoded is reported and dropped rather than aborting
 // the whole drop: the other documents still land.
 // Exhibit files from Evidence Exhibitor's "Exhibits for Bundle Builder"
-// export (RB 2026-09-26): "FS-001 Bank statement.pdf", one per exhibit. They
+// export (2026-09-26): "FS-001 Bank statement.pdf", one per exhibit. They
 // are put in exhibit order on arrival (a dropped folder lists in no set
 // order and sections default to upload order), and ifyiResolveDocMeta files
 // them in the tab's evidence section under their full "FS-001 ..." title.
@@ -2378,7 +2378,7 @@ async function _ifyiImagesToPdfFiles(files, onStatus){
 // swapped in; pages that already have text are copied through untouched. Page
 // COUNT is preserved, so bookmark/index page indices are unaffected.
 // OCR engine, worker and English data come from immigration.fyi's own copy
-// (/bundle/tesseract/, tesseract.js 5.1.0), never a CDN (RB 2026-10-29). The
+// (/bundle/tesseract/, tesseract.js 5.1.0), never a CDN (2026-10-29). The
 // offline copies fetch the same files from the site.
 const _IFYI_TESS_BASE = (location.protocol === 'file:' ? 'https://immigration.fyi' : location.origin) + '/bundle/tesseract/';
 const _IFYI_TESS_OPTS = { workerPath: _IFYI_TESS_BASE + 'worker.min.js',
@@ -2451,7 +2451,7 @@ async function _ifyiOcrDocument(pdfDoc, buf, onStatus, label){
   }
   return out;
 }
-// ── Undated documents (RB 2026-11-29) ────────────────────────────────
+// ── Undated documents (2026-11-29) ────────────────────────────────
 // "Undated" is a date option in its own right, not a blank: the index prints
 // it in the date column, the manifest carries it through Debundle, and the
 // chronological sorts sink it to the end with the blanks (sortDate stays
@@ -2531,7 +2531,7 @@ window.ifyiOeEnabled = function(){
     } else if((m = /(\d{4})[-_.](\d{1,2})[-_.](\d{1,2})\s*$/.exec(s)) ||
               (m = /(\d{1,2})[-_.\/](\d{1,2})[-_.\/](\d{4})\s*$/.exec(s))){
       // A trailing numeric date, "Letter 2026-11-24" or "Letter 24.11.2026",
-      // is the document date too; it used to stay in the title (RB 2026-11-29).
+      // is the document date too; it used to stay in the title (2026-11-29).
       // A LEADING ISO date is still the filing prefix, stripped in step 1.
       const iso = m[1].length === 4;
       const y = +(iso ? m[1] : m[3]), mo = +m[2], d = +(iso ? m[3] : m[1]);
@@ -2585,7 +2585,7 @@ window.ifyiOcrPass = async function(loaded, validDocs, onStatus){
 // What kind of bundle this is, stamped into the manifest at build time so
 // Debundle can put it back into the tab it came from. Without it a debundled
 // further-submissions bundle reopened in whatever tab happened to be active
-// and went back out as an appeal bundle (RB 2026-08-28).
+// and went back out as an appeal bundle (2026-08-28).
 window.ifyiBundleCaseMeta = function(tabId){
   const _v = id => (document.getElementById(id)?.value || '') || null;
   if (['appeal','application','jr','custom'].indexOf(tabId) === -1) return null;
@@ -2594,7 +2594,7 @@ window.ifyiBundleCaseMeta = function(tabId){
   if (tabId === 'application') m.applicationCaseType = _v('application-iCaseType');
   if (tabId === 'jr'){         m.jrCourt             = _v('jr-iCourt');
                                m.jrBundleType        = _v('jr-iBundleType'); }
-  // The whole Case Details block travels with the bundle too (RB 2026-09-01:
+  // The whole Case Details block travels with the bundle too (2026-09-01:
   // a restore has to bring the case details back, not leave whatever was on
   // screen). The snapshot helper lives beside `shared` and never stamps the
   // two lock passwords.
@@ -2649,7 +2649,7 @@ window.ifyiReadBundleManifest = function(pdfDoc){
     return (obj && Array.isArray(obj.docs)) ? obj : null;
   }catch(e){ return null; }
 };
-// ── Social Media (DYI) files (RB 2026-12-18) ─────────────────────────
+// ── Social Media (DYI) files (2026-12-18) ─────────────────────────
 // PDFs made by social-media-dyi.html carry a marker in their catalog, so they
 // are known whatever the file is called. Others are only guessed by name.
 // kind: 'finished' (schedule and full file), 'schedule' (schedule volume, full
@@ -2716,7 +2716,7 @@ window.ifyiDyiCheck = function(docs){
   return confirm('No schedule was found for:\n\n' + bare.map(d => d.cleanTitle || d.rawName).join('\n')
     + '\n\nAAS (XX (PJAK) \u2013 DYI evidence) Iran [2026] UKUT 499 (IAC) at [35]: producing the full DYI file without identifying what is relied on is contrary to rule 2. The Social Media (DYI) tool makes the schedule.\n\nBuild anyway?');
 };
-// ── A document's own tag (RB 2026-12-18) ─────────────────────────────
+// ── A document's own tag (2026-12-18) ─────────────────────────────
 // Each PDF in a Debundle ZIP carries its title, date and section, hidden in its
 // catalog, so bundling it again puts them back. What a person has since done
 // wins: a renamed file takes its title (and any date) from its new name, and a
@@ -2739,7 +2739,7 @@ window.ifyiReadDocTag = function(pdf, file){
 };
 // The page numbers, watermark and headers go on in a layer of their own, marked,
 // so Debundle can take them off. Before, a rebuilt bundle printed its numbers
-// over the old ones (RB 2026-12-18).
+// over the old ones (2026-12-18).
 window.ifyiStartStamps = function(finalDoc, coverPages){
   finalDoc.getPages().slice(coverPages).forEach(pg => {
     pg.getContentStream(false);          // what is drawn from here goes in a new stream
@@ -2759,7 +2759,7 @@ window.ifyiDropStamps = function(pages){
   }
   return n;
 };
-// ── Anonymity (RB 2026-12-18) ────────────────────────────────────────
+// ── Anonymity (2026-12-18) ────────────────────────────────────────
 // With anonymity requested or directed, the cover has initials, so the parts of
 // the PDF nobody sees on the page must not give the name away either.
 window.ifyiAnonymous = () => ['requested', 'made'].includes(shared.anonymity);
@@ -2787,10 +2787,10 @@ window.ifyiNameCheck = function(docs, sections){
 };
 
 // What a tab would build, without building it: read by the case-bundle command
-// (RB 2026-12-18). Read-only; `files` and `docs` are the tab's own, not copies.
+// (2026-12-18). Read-only; `files` and `docs` are the tab's own, not copies.
 // A name of its own for each document in a saved file. Saved work keeps the PDFs
 // by file name, so two called Letter.pdf in different folders became one. The
-// second is saved as "Letter (2).pdf"; titles are not affected (RB 2026-12-18).
+// second is saved as "Letter (2).pdf"; titles are not affected (2026-12-18).
 window.ifyiSavedNames = function(docs){
   const own = new Set(docs.filter(d => d.file).map(d => d.file.name.toLowerCase())), used = new Set(), out = new Map();
   for (const d of docs){
@@ -2858,7 +2858,7 @@ window.ifyiStripDateText = function(stem){
 // beside it anyway (date column, or " - date" after the title). Titles saved
 // before a parser fix (a restored backup, a debundled bundle, the browser's
 // saved session) still carry the date, and the index printed it twice
-// (RB 2026-11-29: "HT-002 Photograph … 2023-07-09 | 09/07/2023"). Only a date
+// (2026-11-29: "HT-002 Photograph … 2023-07-09 | 09/07/2023"). Only a date
 // that IS the document's date comes out; "Letter of 3 May 2019" with a 2024
 // date keeps its words. "undated" comes out of an Undated document's title.
 window.ifyiIndexTitle = function(title, sortDate, displayDate){
@@ -2908,13 +2908,13 @@ window.ifyiResolveDocMeta = function(file, fallbackSectionId, fallbackDisplayDat
     if (sec) sid = sec.id;
     // Titled exactly as the exhibit, but without the date the filename parse
     // has already put in the date column: "AB-001 Signature 2026-11-24" was
-    // printed with its date in the title AND the column (RB 2026-11-29).
+    // printed with its date in the title AND the column (2026-11-29).
     ct = dd ? window.ifyiStripDateText(_exStem) : _exStem;
   }
   if(m){
     // The title the bundle's own index carried beats one re-derived from the
     // filename: a debundle → rebuild has to put back the index it came from,
-    // not re-case and re-date every entry on the way through (RB 2026-09-01).
+    // not re-case and re-date every entry on the way through (2026-09-01).
     if(m.cleanTitle) ct = m.cleanTitle;
     const own = m.dateIfNone && dd;      // a renamed file's own date
     if(m.displayDate && !own) dd = m.displayDate;
@@ -2947,7 +2947,7 @@ window.ifyiEditDocDate = function(doc, span, done){
   const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   // A text box read as a GB date, not the browser's date picker: that one shows
   // and takes the order of the browser's locale (MM/DD/YYYY on a US setup), and
-  // a bundle date is always day first (RB 2026-09-27).
+  // a bundle date is always day first (2026-09-27).
   const inp = document.createElement('input');
   inp.type = 'text'; inp.className = 'doc-date-input'; inp.style.font = 'inherit';
   inp.placeholder = 'DD/MM/YYYY'; inp.size = 11;
@@ -3168,7 +3168,7 @@ async function gmiauDrawConfidentialHeader(pdfDoc, pdfFont, skipPages) {
     });
   }
 }
-// Carry a document's links into the bundle (RB 2026-12-15). Every page is
+// Carry a document's links into the bundle (2026-12-15). Every page is
 // redrawn onto a fresh A4 page through embedPage, which keeps the drawing but
 // drops the page's annotations, so links died: the source links on a country
 // schedule (PD 10.6(c)), and the index and schedule links of a bundle added
@@ -3307,7 +3307,7 @@ async function gmiauApplyOverlays(pdfDoc, pdfFont, skipPages) {
 // entered. Surfaces encryption failures by re-throwing so the build flow's
 // catch sets a useful status: silent fallback would mean the caseworker
 // downloads an unencrypted PDF thinking it was locked.
-// Index-only copy (Case Details → Extra files, RB 2026-11-29): the first
+// Index-only copy (Case Details → Extra files, 2026-11-29): the first
 // `ciPages` pages of the finished bundle (cover + index), saved beside it as
 // "<bundle> index.pdf". Page references in the index stay those of the full
 // bundle, which is the point. Link annotations are dropped: their targets are
@@ -3324,7 +3324,7 @@ window.ifyiSaveIndexOnly = async function(finalDoc, ciPages, bundleName){
     // copies everything a page refers to, and every index link refers to a
     // body page: removing the links from the copy afterwards still left every
     // linked page, scans and all, in the file, so a 2-page index weighed as
-    // much as the whole bundle (RB 2026-11-29: 16 MB beside a 17 MB bundle).
+    // much as the whole bundle (2026-11-29: 16 MB beside a 17 MB bundle).
     const src = finalDoc.getPages().slice(0, n);
     const saved = src.map(pg => pg.node.get(PDFName.of('Annots')));
     src.forEach(pg => pg.node.delete(PDFName.of('Annots')));
@@ -3431,7 +3431,7 @@ header .sister-tool:hover{color:var(--accent)}
 
 .tabbar{display:flex;gap:0;padding:0 22px;background:var(--surface);
         border-bottom:1px solid var(--border);flex:0 0 auto;overflow-x:auto}
-/* Framework: no emoji in the chrome (RB 2026-07-26). The tab builder emits
+/* Framework: no emoji in the chrome (2026-07-26). The tab builder emits
    <span class="tab-icon">📖</span> from JS, so the glyphs are hidden here
    rather than rewriting script strings. */
 .tabbar .tab-icon{display:none}
@@ -4692,14 +4692,14 @@ label{
 .dz .dz-btn:hover{border-color:var(--accent);color:var(--accent);
   background:var(--accent-bg, var(--accent-dim))}
 /* Case Details: advanced settings sit in a collapsed "More options" section
-   so the tab shows only what most cases need (RB 2026-09-24). */
+   so the tab shows only what most cases need (2026-09-24). */
 .cd-more{border:1px solid var(--border);border-radius:6px;padding:.7em 1em}
 .cd-more>summary{cursor:pointer;font-weight:700;color:var(--accent);font-size:.93em;
   letter-spacing:.05em;text-transform:uppercase}
 .cd-more>summary .cd-more-hint{font-weight:400;text-transform:none;letter-spacing:0;
   color:var(--text-muted);margin-left:.5em}
 .cd-more-body{display:flex;flex-direction:column;gap:1.29em;margin-top:.4em}
-/* Inline date editor: the box plus its one-click "Undated" option (RB 2026-11-29). */
+/* Inline date editor: the box plus its one-click "Undated" option (2026-11-29). */
 .doc-date-edit{display:inline-flex;align-items:center;gap:4px;flex-shrink:0}
 .doc-date-undated{font:inherit;font-size:.72em;padding:1px 6px;border:1px solid var(--border);border-radius:4px;background:transparent;color:var(--muted);cursor:pointer;white-space:nowrap}
 .doc-date-undated:hover,.doc-date-undated:focus-visible{border-color:var(--accent);color:var(--accent)}
@@ -4728,7 +4728,7 @@ label{
   border-radius:6px!important;background:none!important}
 .ifyi-topbar a.ifyi-brand svg{display:block!important;width:26px!important;height:26px!important;margin:0!important;
   padding:0!important;border:0!important;border-radius:0!important;background:none!important}
-/* The chevron was invisible but still 36px wide (RB 2026-10-26): all:revert
+/* The chevron was invisible but still 36px wide (2026-10-26): all:revert
    wiped its shapes' geometry (width, height, rx and d are CSS properties too),
    hence :not(svg *) above, and its fill and stroke, which reference theme
    variables an attribute can't hold, so they are set here. */
@@ -4740,7 +4740,7 @@ label{
   color:var(--dim)!important;font:600 1.02rem/1.3 var(--font-sans,Arial,Helvetica,sans-serif)!important;
   white-space:nowrap!important}
 .ifyi-topbar .ifyi-toolname::before{content:"·";margin-right:14px;color:var(--muted)}
-/* One dropdown in the Tools idiom, pills retired (RB 2026-07-26: the row of
+/* One dropdown in the Tools idiom, pills retired (2026-07-26: the row of
    three read as mess). The ACTIVE page wears the house square inside it. */
 .ifyi-topbar .ifyi-sisters{position:relative!important;display:inline-block!important;
   margin:0 0 0 14px!important;padding:0!important;background:none!important}
@@ -4793,12 +4793,12 @@ label{
 .ifyi-topbar .ifyi-tools>div a{display:block!important;margin:0!important;padding:6px 8px!important;background:none!important;border:0!important;border-radius:6px!important;text-decoration:none!important;color:var(--text)!important;font:400 13px/1.3 var(--font-sans,Arial,Helvetica,sans-serif)!important}
 .ifyi-topbar .ifyi-tools>div a:hover{background:var(--accent-dim)!important}
 .ifyi-topbar .ifyi-tools>div b{display:block!important;margin:0!important;padding:6px 8px!important;color:var(--dim)!important;background:var(--surf2)!important;border-radius:6px!important;font:600 13px/1.3 var(--font-sans,Arial,Helvetica,sans-serif)!important}
-/* Phones: the bar wraps rather than running off the screen (RB 2026-10-21,
+/* Phones: the bar wraps rather than running off the screen (2026-10-21,
    Bundle Builder's Tools button sat 82px past the edge). The spacer keeps the
    buttons on the right of whichever line they land on.
    Full width whatever the body's padding (the theme pads body .5rem on phones,
    which inset the bar), and the tool glyph alone, so Tools and Translate stay
-   on the brand's line (RB 2026-10-26: Translate had dropped to a second row). */
+   on the brand's line (2026-10-26: Translate had dropped to a second row). */
 @media (max-width:560px){
   .ifyi-topbar{flex-wrap:wrap!important;gap:8px 10px!important;padding:10px 12px!important;
     width:100vw!important;margin:0 calc(50% - 50vw)!important}
@@ -5227,7 +5227,7 @@ code,kbd,samp{color:var(--text)!important}
  </label>
  </div>
 
- <!-- Under Matter, per matter type (RB 2026-09-26): Appeal = bundle type then
+ <!-- Under Matter, per matter type (2026-09-26): Appeal = bundle type then
  bundle title; Application = application type, bundle title, page
  numbers; JR = bundle title; Custom = the Custom masthead card, moved
  here by _relocateForCustomMatter(). The rest stays in More options. -->
@@ -5265,7 +5265,7 @@ code,kbd,samp{color:var(--text)!important}
  </label>
  </div>
 
- <!-- Social Media (DYI) is its own tool since 2026-12-18 (RB). -->
+ <!-- Social Media (DYI) is its own tool since 2026-12-18. -->
  <p class="cd-hint" style="margin:14px 0">Facebook Download Your Information files are numbered and scheduled in the <a id="cd-dyi-link" href="/social-media-dyi/" target="_blank" rel="noopener">Social Media (DYI) tool</a>. Add the finished PDF here and it goes into a Social Media section.</p>
  <script>document.getElementById('cd-dyi-link').href = window.ifyiDyiToolUrl();</script>
 
@@ -6142,7 +6142,7 @@ section[data-tool="appeal"]{
     const drawRule   = (yy)       => page.drawLine({ start:{x:margin,y:yy}, end:{x:pageWidth-margin,y:yy}, thickness:.5, color });
 
     {
-      // Several appeal references (RB 2026-12-17): "REF1, REF2" prints as
+      // Several appeal references (2026-12-17): "REF1, REF2" prints as
       // "REF1 & REF2", like the appellants on one line.
       const _refs = courtRef.split(/\s*(?:[,;&]|\band\b)\s*/i).map(r => r.trim()).filter(Boolean);
       const _maxW = pageWidth - 2 * margin;
@@ -6180,7 +6180,7 @@ section[data-tool="appeal"]{
       ? `${_initialsOf(p)} (A${i+1})`
       : (anonymityRequested ? _initialsOf(p) : p.toUpperCase()));
     if (opts.partyLayout === 'one' && _partyLabels.length > 1) {
-      // All on one line, "A & B" (RB 2026-12-17); a line too wide for the
+      // All on one line, "A & B" (2026-12-17); a line too wide for the
       // page breaks after an "&", never inside a name.
       const _maxW = pageWidth - 2 * margin;
       let _line = '';
@@ -6457,7 +6457,7 @@ function toTitleCase(str){
     // A form number belongs to the acronym: UTIAC1, UTIAC4, IAFT5. The
     // letters-plus-digits rule above only consulted the exact-case list, so a
     // token whose stem sits in the ALL-CAPS list came back as "Utiac1"
-    // (RB 2026-08-28).
+    // (2026-08-28).
     if (m && IFYI_CAPS.ALL_CAPS_WORDS.has(m[1])) return lead + upper + trail;
     if (IFYI_CAPS.ALL_CAPS_WORDS.has(upper)) return lead + upper + trail;
     // An acronym joined to something by an INTERNAL separator. The peel above
@@ -6465,7 +6465,7 @@ function toTitleCase(str){
     // by hand matched ("… [2023] UKUT 1 (IAC)") while the same case taken from
     // a FILENAME did not: `UKUT_1` and `SSHD_v_UKUT` are one \S+ token with the
     // acronym buried inside, nothing reached the caps list, and they came back
-    // "Ukut_1" (RB 2026-08-31, from a case added to the bundle index).
+    // "Ukut_1" (2026-08-31, from a case added to the bundle index).
     // Each piece gets the same rules; the separators are put back untouched.
     if (/[A-Za-z0-9][_\-][A-Za-z0-9]/.test(core)) {
       const cased = core.split(/([_\-]+)/).map((piece, pi) => {
@@ -6506,7 +6506,7 @@ function chkM(y,mo){ return (mo>=1&&mo<=12)?new Date(y,mo-1,1):null; }
 // A filename that says "Decision, dated 15-03-2024" leaves the word "dated"
 // and its comma behind once the date itself is lifted into the date column,
 // so the index read "Decision, Dated" and repeated in prose what the column
-// already showed (RB 2026-08-31). Dropped only where the date HAS been taken:
+// already showed (2026-08-31). Dropped only where the date HAS been taken:
 // a document genuinely called "Undated Note" keeps its word, and "dated" is
 // removed only when it is left dangling at the end or against punctuation.
 function dropDanglingDated(text){
@@ -6519,12 +6519,12 @@ function extractDate(stem){
   // Between day, month and year in a written date: "12 March 2024", "12-Mar-2024",
   // "12th March, 2024", "Sept. 12, 2024". Ordinals are taken whole, so "12th
   // March 2024" is the 12th and not 1 March with "12th" left in the title,
-  // which put the date in the title AND the date column (RB 2026-11-29).
+  // which put the date in the title AND the date column (2026-11-29).
   const W='[\\s\\-_.,]+', ORD='(?:st|nd|rd|th)?';
   const pats=[
     {r:new RegExp(`(\\d{4})(${S})(\\d{1,2})\\2(\\d{1,2})`),  fn:m=>chkD(+m[1],+m[3],+m[4])},
     {r:new RegExp(`(\\d{1,2})(${S})(\\d{1,2})\\2(\\d{4})`),  fn:m=>chkD(+m[4],+m[3],+m[1])},
-    // Two-digit years are GB too: 12/10/24 is 12 October 2024, never 24 October 2012 (RB 2026-09-27).
+    // Two-digit years are GB too: 12/10/24 is 12 October 2024, never 24 October 2012 (2026-09-27).
     {r:new RegExp(`\\b(\\d{2})(${S})(\\d{2})\\2(\\d{2})\\b`),fn:m=>chkD(yy4(+m[4]),+m[3],+m[1])},
     {r:new RegExp(`\\b(\\d{2})(${S})(\\d{2})\\2(\\d{2})\\b`),fn:m=>chkD(yy4(+m[1]),+m[3],+m[4])},
     {r:/\b(\d{4})(\d{2})(\d{2})\b/,fn:m=>{const y=+m[1];return(y>1900&&y<2100)?chkD(y,+m[2],+m[3]):null;}},
@@ -6714,7 +6714,7 @@ function handleFolderPick(files){
 
 async function handleFiles(files){
   // Images become one-page A4 PDFs first, so the filter below and everything
-  // downstream still only ever handle PDFs (RB 2026-08-09).
+  // downstream still only ever handle PDFs (2026-08-09).
   files=await _ifyiImagesToPdfFiles(files,setStatus);
   const pdfs=window.gmiauOrderNumberedFiles(files.filter(f=>f.name.toLowerCase().endsWith('.pdf')));
   if(!pdfs.length) return;
@@ -7169,7 +7169,7 @@ function setStatus(msg,mode='spin'){
   if(mode==='ok')el.classList.add('ok'); if(mode==='err')el.classList.add('err');
   document.getElementById('appeal-statusMsg').textContent=msg;
   // Mirror into the Produce bar's progress row: the status bar itself sits
-  // beneath it and is not visible while a build runs (RB 2026-08-28).
+  // beneath it and is not visible while a build runs (2026-08-28).
   if(mode!=='err') window.ifyiProgress?.note?.(msg);
 }
 function clearStatus(){ document.getElementById('appeal-status').classList.add('hidden'); }
@@ -7305,7 +7305,7 @@ function addOutlines(pdfDoc,plan,indexTitle){
 
   function mkNode(title,pageIdx){
     const d=PDFDict.withContext(ctx);
-    // Hex, UTF-16 text (RB 2026-10-29): PDFString.of writes the title raw, so an
+    // Hex, UTF-16 text (2026-10-29): PDFString.of writes the title raw, so an
     // unpaired bracket, a backslash or a character past Latin-1 in a file name
     // or a source bookmark corrupted the whole outline.
     d.set(PDFName.of('Title'),PDFLib.PDFHexString.fromText(String(title||'')));
@@ -7625,7 +7625,7 @@ async function buildBundle(){
       let embs;
       try{ await window.gmiauCheckPdf(pdf); embs=await finalDoc.embedPages(srcPages); }
       catch(_embErr){
-        // A damaged or locked PDF (RB 2026-10-29): repair it, else rebuild it
+        // A damaged or locked PDF (2026-10-29): repair it, else rebuild it
         // from page images, and say which document it was either way.
         srcPages=(await window.gmiauRescuePdf(doc.file, doc.cleanTitle||doc.rawName, _embErr, setStatus)).getPages();
         embs=await finalDoc.embedPages(srcPages);
@@ -7728,7 +7728,7 @@ async function buildBundle(){
     // backup failure never fails the build (the PDF is already downloaded).
     try{
       // The case details ride along, so Restore brings the case back with
-      // the documents (RB 2026-11-29).
+      // the documents (2026-11-29).
       const _bkSession=Object.assign(_buildSessionObject(),
         (typeof window.ifyiCaseDetailsSnapshot==='function')?{caseDetails:window.ifyiCaseDetailsSnapshot()}:{});
       const _bkPdfs=new Map(), _bkNames=window.ifyiSavedNames(docs.filter(d=>!d._synthetic));
@@ -8341,7 +8341,7 @@ section[data-tool="application"]{
     const drawRule   = (yy)       => page.drawLine({ start:{x:margin,y:yy}, end:{x:pageWidth-margin,y:yy}, thickness:.5, color });
 
     {
-      // Several appeal references (RB 2026-12-17): "REF1, REF2" prints as
+      // Several appeal references (2026-12-17): "REF1, REF2" prints as
       // "REF1 & REF2", like the appellants on one line.
       const _refs = courtRef.split(/\s*(?:[,;&]|\band\b)\s*/i).map(r => r.trim()).filter(Boolean);
       const _maxW = pageWidth - 2 * margin;
@@ -8375,7 +8375,7 @@ section[data-tool="application"]{
       ? `${_initialsOf(p)} (A${i+1})`
       : (anonymityRequested ? _initialsOf(p) : p.toUpperCase()));
     if (opts.partyLayout === 'one' && _partyLabels.length > 1) {
-      // All on one line, "A & B" (RB 2026-12-17); a line too wide for the
+      // All on one line, "A & B" (2026-12-17); a line too wide for the
       // page breaks after an "&", never inside a name.
       const _maxW = pageWidth - 2 * margin;
       let _line = '';
@@ -8651,7 +8651,7 @@ function toTitleCase(str){
     // A form number belongs to the acronym: UTIAC1, UTIAC4, IAFT5. The
     // letters-plus-digits rule above only consulted the exact-case list, so a
     // token whose stem sits in the ALL-CAPS list came back as "Utiac1"
-    // (RB 2026-08-28).
+    // (2026-08-28).
     if (m && IFYI_CAPS.ALL_CAPS_WORDS.has(m[1])) return lead + upper + trail;
     if (IFYI_CAPS.ALL_CAPS_WORDS.has(upper)) return lead + upper + trail;
     // An acronym joined to something by an INTERNAL separator. The peel above
@@ -8659,7 +8659,7 @@ function toTitleCase(str){
     // by hand matched ("… [2023] UKUT 1 (IAC)") while the same case taken from
     // a FILENAME did not: `UKUT_1` and `SSHD_v_UKUT` are one \S+ token with the
     // acronym buried inside, nothing reached the caps list, and they came back
-    // "Ukut_1" (RB 2026-08-31, from a case added to the bundle index).
+    // "Ukut_1" (2026-08-31, from a case added to the bundle index).
     // Each piece gets the same rules; the separators are put back untouched.
     if (/[A-Za-z0-9][_\-][A-Za-z0-9]/.test(core)) {
       const cased = core.split(/([_\-]+)/).map((piece, pi) => {
@@ -8715,7 +8715,7 @@ function normaliseLabelDashes(s){
 // A filename that says "Decision, dated 15-03-2024" leaves the word "dated"
 // and its comma behind once the date itself is lifted into the date column,
 // so the index read "Decision, Dated" and repeated in prose what the column
-// already showed (RB 2026-08-31). Dropped only where the date HAS been taken:
+// already showed (2026-08-31). Dropped only where the date HAS been taken:
 // a document genuinely called "Undated Note" keeps its word, and "dated" is
 // removed only when it is left dangling at the end or against punctuation.
 function dropDanglingDated(text){
@@ -8728,12 +8728,12 @@ function extractDate(stem){
   // Between day, month and year in a written date: "12 March 2024", "12-Mar-2024",
   // "12th March, 2024", "Sept. 12, 2024". Ordinals are taken whole, so "12th
   // March 2024" is the 12th and not 1 March with "12th" left in the title,
-  // which put the date in the title AND the date column (RB 2026-11-29).
+  // which put the date in the title AND the date column (2026-11-29).
   const W='[\\s\\-_.,]+', ORD='(?:st|nd|rd|th)?';
   const pats=[
     {r:new RegExp(`(\\d{4})(${S})(\\d{1,2})\\2(\\d{1,2})`),  fn:m=>chkD(+m[1],+m[3],+m[4])},
     {r:new RegExp(`(\\d{1,2})(${S})(\\d{1,2})\\2(\\d{4})`),  fn:m=>chkD(+m[4],+m[3],+m[1])},
-    // Two-digit years are GB too: 12/10/24 is 12 October 2024, never 24 October 2012 (RB 2026-09-27).
+    // Two-digit years are GB too: 12/10/24 is 12 October 2024, never 24 October 2012 (2026-09-27).
     {r:new RegExp(`\\b(\\d{2})(${S})(\\d{2})\\2(\\d{2})\\b`),fn:m=>chkD(yy4(+m[4]),+m[3],+m[1])},
     {r:new RegExp(`\\b(\\d{2})(${S})(\\d{2})\\2(\\d{2})\\b`),fn:m=>chkD(yy4(+m[1]),+m[3],+m[4])},
     {r:/\b(\d{4})(\d{2})(\d{2})\b/,fn:m=>{const y=+m[1];return(y>1900&&y<2100)?chkD(y,+m[2],+m[3]):null;}},
@@ -8785,7 +8785,7 @@ const PROFORMA={
     'Financial Evidence',
     'Miscellaneous',
   ],
-  // Further Evidence (added 2026-08-07, RB): the FLR section set exactly,
+  // Further Evidence (added 2026-08-07): the FLR section set exactly,
   // under its own label. Evidence served in support of an existing matter
   // rather than a fresh application, so it wants the same shape but must not
   // be titled "Further Leave to Remain" on the cover.
@@ -8963,7 +8963,7 @@ function handleFolderPick(files){
 
 async function handleFiles(files){
   // Images become one-page A4 PDFs first, so the filter below and everything
-  // downstream still only ever handle PDFs (RB 2026-08-09).
+  // downstream still only ever handle PDFs (2026-08-09).
   files=await _ifyiImagesToPdfFiles(files,setStatus);
   const pdfs=window.gmiauOrderNumberedFiles(files.filter(f=>f.name.toLowerCase().endsWith('.pdf')));
   if(!pdfs.length) return;
@@ -9422,7 +9422,7 @@ function setStatus(msg,mode='spin'){
   if(mode==='ok')el.classList.add('ok'); if(mode==='err')el.classList.add('err');
   document.getElementById('application-statusMsg').textContent=msg;
   // Mirror into the Produce bar's progress row: the status bar itself sits
-  // beneath it and is not visible while a build runs (RB 2026-08-28).
+  // beneath it and is not visible while a build runs (2026-08-28).
   if(mode!=='err') window.ifyiProgress?.note?.(msg);
 }
 function clearStatus(){ document.getElementById('application-status').classList.add('hidden'); }
@@ -9626,7 +9626,7 @@ function addOutlines(pdfDoc,plan,indexTitle){
 
   function mkNode(title,pageIdx){
     const d=PDFDict.withContext(ctx);
-    // Hex, UTF-16 text (RB 2026-10-29): PDFString.of writes the title raw, so an
+    // Hex, UTF-16 text (2026-10-29): PDFString.of writes the title raw, so an
     // unpaired bracket, a backslash or a character past Latin-1 in a file name
     // or a source bookmark corrupted the whole outline.
     d.set(PDFName.of('Title'),PDFLib.PDFHexString.fromText(String(title||'')));
@@ -9894,7 +9894,7 @@ async function buildBundle(){
       let embs;
       try{ await window.gmiauCheckPdf(pdf); embs=await finalDoc.embedPages(srcPages); }
       catch(_embErr){
-        // A damaged or locked PDF (RB 2026-10-29): repair it, else rebuild it
+        // A damaged or locked PDF (2026-10-29): repair it, else rebuild it
         // from page images, and say which document it was either way.
         srcPages=(await window.gmiauRescuePdf(doc.file, doc.cleanTitle||doc.rawName, _embErr, setStatus)).getPages();
         embs=await finalDoc.embedPages(srcPages);
@@ -10005,7 +10005,7 @@ async function buildBundle(){
     // backup failure never fails the build (the PDF is already downloaded).
     try{
       // The case details ride along, so Restore brings the case back with
-      // the documents (RB 2026-11-29).
+      // the documents (2026-11-29).
       const _bkSession=Object.assign(_buildSessionObject(),
         (typeof window.ifyiCaseDetailsSnapshot==='function')?{caseDetails:window.ifyiCaseDetailsSnapshot()}:{});
       const _bkPdfs=new Map(), _bkNames=window.ifyiSavedNames(docs.filter(d=>!d._synthetic));
@@ -10706,7 +10706,7 @@ function toTitleCase(str){
     // A form number belongs to the acronym: UTIAC1, UTIAC4, IAFT5. The
     // letters-plus-digits rule above only consulted the exact-case list, so a
     // token whose stem sits in the ALL-CAPS list came back as "Utiac1"
-    // (RB 2026-08-28).
+    // (2026-08-28).
     if (m && IFYI_CAPS.ALL_CAPS_WORDS.has(m[1])) return lead + upper + trail;
     if (IFYI_CAPS.ALL_CAPS_WORDS.has(upper)) return lead + upper + trail;
     // An acronym joined to something by an INTERNAL separator. The peel above
@@ -10714,7 +10714,7 @@ function toTitleCase(str){
     // by hand matched ("… [2023] UKUT 1 (IAC)") while the same case taken from
     // a FILENAME did not: `UKUT_1` and `SSHD_v_UKUT` are one \S+ token with the
     // acronym buried inside, nothing reached the caps list, and they came back
-    // "Ukut_1" (RB 2026-08-31, from a case added to the bundle index).
+    // "Ukut_1" (2026-08-31, from a case added to the bundle index).
     // Each piece gets the same rules; the separators are put back untouched.
     if (/[A-Za-z0-9][_\-][A-Za-z0-9]/.test(core)) {
       const cased = core.split(/([_\-]+)/).map((piece, pi) => {
@@ -10755,7 +10755,7 @@ function chkM(y,mo){ return (mo>=1&&mo<=12)?new Date(y,mo-1,1):null; }
 // A filename that says "Decision, dated 15-03-2024" leaves the word "dated"
 // and its comma behind once the date itself is lifted into the date column,
 // so the index read "Decision, Dated" and repeated in prose what the column
-// already showed (RB 2026-08-31). Dropped only where the date HAS been taken:
+// already showed (2026-08-31). Dropped only where the date HAS been taken:
 // a document genuinely called "Undated Note" keeps its word, and "dated" is
 // removed only when it is left dangling at the end or against punctuation.
 function dropDanglingDated(text){
@@ -10768,12 +10768,12 @@ function extractDate(stem){
   // Between day, month and year in a written date: "12 March 2024", "12-Mar-2024",
   // "12th March, 2024", "Sept. 12, 2024". Ordinals are taken whole, so "12th
   // March 2024" is the 12th and not 1 March with "12th" left in the title,
-  // which put the date in the title AND the date column (RB 2026-11-29).
+  // which put the date in the title AND the date column (2026-11-29).
   const W='[\\s\\-_.,]+', ORD='(?:st|nd|rd|th)?';
   const pats=[
     {r:new RegExp(`(\\d{4})(${S})(\\d{1,2})\\2(\\d{1,2})`),  fn:m=>chkD(+m[1],+m[3],+m[4])},
     {r:new RegExp(`(\\d{1,2})(${S})(\\d{1,2})\\2(\\d{4})`),  fn:m=>chkD(+m[4],+m[3],+m[1])},
-    // Two-digit years are GB too: 12/10/24 is 12 October 2024, never 24 October 2012 (RB 2026-09-27).
+    // Two-digit years are GB too: 12/10/24 is 12 October 2024, never 24 October 2012 (2026-09-27).
     {r:new RegExp(`\\b(\\d{2})(${S})(\\d{2})\\2(\\d{2})\\b`),fn:m=>chkD(yy4(+m[4]),+m[3],+m[1])},
     {r:new RegExp(`\\b(\\d{2})(${S})(\\d{2})\\2(\\d{2})\\b`),fn:m=>chkD(yy4(+m[1]),+m[3],+m[4])},
     {r:/\b(\d{4})(\d{2})(\d{2})\b/,fn:m=>{const y=+m[1];return(y>1900&&y<2100)?chkD(y,+m[2],+m[3]):null;}},
@@ -10934,7 +10934,7 @@ function handleFolderPick(files){
 
 async function handleFiles(files){
   // Images become one-page A4 PDFs first, so the filter below and everything
-  // downstream still only ever handle PDFs (RB 2026-08-09).
+  // downstream still only ever handle PDFs (2026-08-09).
   files=await _ifyiImagesToPdfFiles(files,setStatus);
   const pdfs=window.gmiauOrderNumberedFiles(files.filter(f=>f.name.toLowerCase().endsWith('.pdf')));
   if(!pdfs.length) return;
@@ -11423,7 +11423,7 @@ function setStatus(msg,mode='spin'){
   if(mode==='ok')el.classList.add('ok'); if(mode==='err')el.classList.add('err');
   document.getElementById('jr-statusMsg').textContent=msg;
   // Mirror into the Produce bar's progress row: the status bar itself sits
-  // beneath it and is not visible while a build runs (RB 2026-08-28).
+  // beneath it and is not visible while a build runs (2026-08-28).
   if(mode!=='err') window.ifyiProgress?.note?.(msg);
 }
 function clearStatus(){ document.getElementById('jr-status').classList.add('hidden'); }
@@ -11495,14 +11495,14 @@ async function buildCoverPages(pdfDoc,appealNo,appellant,defendant,indexSections
   // bundle prepared before the case number is issued), render the prefix
   // followed by a horizontal rule the caseworker can pen the number into.
   // UT(IAC) house style sets the reference bare, on the same line as
-  // "IN THE UPPER TRIBUNAL" (RB 2026-08-28). The Administrative Court keeps
+  // "IN THE UPPER TRIBUNAL" (2026-08-28). The Administrative Court keeps
   // the stacked "HMCTS Ref:" line above the court block, and so does any
   // custom masthead, which drives its own court lines.
   _ucHeading = _bopts.jrHeadingUppercase === true;
   // The UT court heading is always two lines: the court, then the chamber in
   // brackets underneath. A one-line form was added on 2026-08-28 and removed
   // the same day: it came from reading a pasted example that had simply
-  // wrapped, and is not the house style (RB).
+  // wrapped, and is not the house style.
   const _utCourtLine = 'IN THE UPPER TRIBUNAL';
   const _refW    = appealNo ? fR.widthOfTextAtSize(appealNo, SZ) : 160;
   const _refFits = fB.widthOfTextAtSize(_utCourtLine, SZ) + 20 + _refW <= CW;
@@ -11576,7 +11576,7 @@ async function buildCoverPages(pdfDoc,appealNo,appellant,defendant,indexSections
     else if (_sel === 'permission_for')   matterLines = _PERM_FOR;
     // N/A draws nothing at all, whatever the stage. Other is drawn as typed,
     // wrapped to the column; a slash is honoured as a deliberate line break,
-    // the way the two-part permission forms split (RB 2026-08-28).
+    // the way the two-part permission forms split (2026-08-28).
     else if (_sel === 'none')             matterLines = [];
     else if (_sel === 'other')            matterLines = String(_bopts.jrMatterLineOther || '')
                                             .split('/')
@@ -11585,7 +11585,7 @@ async function buildCoverPages(pdfDoc,appealNo,appellant,defendant,indexSections
                                             .flatMap(p => wrapText(p, fR, SZ, CW));
     // Auto in the UT draws nothing: "IN THE MATTER OF AN APPLICATION…" is
     // Administrative Court style, and UT(IAC) runs straight from the chamber
-    // to BETWEEN: (RB 2026-08-28). An explicit choice in Case Details wins.
+    // to BETWEEN: (2026-08-28). An explicit choice in Case Details wins.
     else /* auto */                       matterLines = isUT ? [] : (isPermission ? _PERM_APPLY : wrapText(_GENERAL, fR, SZ, CW));
     if (matterLines.length){
       for(let li=0; li<matterLines.length; li++) T(matterLines[li],fR,SZ,MG,y-li*LD);
@@ -11669,9 +11669,9 @@ async function buildCoverPages(pdfDoc,appealNo,appellant,defendant,indexSections
   } else {
     // "THE KING (ON THE APPLICATION OF:" then the applicants, one per line
     // or comma-separated on one wrapped line, closing the bracket after the
-    // last of them (RB 2026-08-28) — unless that applicant already ends in
+    // last of them (2026-08-28) — unless that applicant already ends in
     // one. Numbering the parties puts "(A5)" on the end, and the two brackets
-    // together read as a typo: "A (A5))" (RB 2026-09-01).
+    // together read as a typo: "A (A5))" (2026-09-01).
     const _closeList = t => /\)\s*$/.test(t) ? t : t + ')';
     C('THE KING (ON THE APPLICATION OF:', fB, SZ, y); y -= LD;
     const _rows = (_plStyle === 'stacked')
@@ -11686,7 +11686,7 @@ async function buildCoverPages(pdfDoc,appealNo,appellant,defendant,indexSections
     const _lf = /^\(.*\)$/.test(_litFriend) ? _litFriend : `(${_litFriend})`;
     // Deliberately outside the capitalise-the-heading option: this is a
     // sentence about who is a child, not a heading, and it reads as shouting
-    // in full caps (RB 2026-08-28).
+    // in full caps (2026-08-28).
     const _wasUC = _ucHeading; _ucHeading = false;
     for (const _ln of wrapText(_lf, fR, SZ, CW)){ C(_ln, fR, SZ, y); y -= LD; }
     _ucHeading = _wasUC;
@@ -11705,7 +11705,7 @@ async function buildCoverPages(pdfDoc,appealNo,appellant,defendant,indexSections
     // '[ANONYMITY DIRECTION MADE]' is a direction marker and is shouted by
     // convention. '(Anonymity requested)' is a parenthetical sentence, so it
     // sits outside the capitalise-the-heading option, like the litigation
-    // friend note (RB 2026-08-28).
+    // friend note (2026-08-28).
     const txt = anonymityState === 'made' ? '[ANONYMITY DIRECTION MADE]' : '(Anonymity requested)';
     page.drawText(txt, {
       x: (A4W - fR.widthOfTextAtSize(txt, sz)) / 2,
@@ -11720,7 +11720,7 @@ async function buildCoverPages(pdfDoc,appealNo,appellant,defendant,indexSections
     // Measure the string that is actually drawn. T() applies the heading
     // capitalisation, so measuring the raw text underlined "Respondent"'s
     // width beneath a wider "RESPONDENT" and the rule stopped short
-    // (RB 2026-08-28).
+    // (2026-08-28).
     const _t = _uc(s);
     const _w = _lblFont.widthOfTextAtSize(_t, SZ);
     const _x = A4W - MG - _w;
@@ -11827,7 +11827,7 @@ function addOutlines(pdfDoc,plan,indexTitle){
 
   function mkNode(title,pageIdx){
     const d=PDFDict.withContext(ctx);
-    // Hex, UTF-16 text (RB 2026-10-29): PDFString.of writes the title raw, so an
+    // Hex, UTF-16 text (2026-10-29): PDFString.of writes the title raw, so an
     // unpaired bracket, a backslash or a character past Latin-1 in a file name
     // or a source bookmark corrupted the whole outline.
     d.set(PDFName.of('Title'),PDFLib.PDFHexString.fromText(String(title||'')));
@@ -12096,7 +12096,7 @@ async function buildBundle(){
       let embs;
       try{ await window.gmiauCheckPdf(pdf); embs=await finalDoc.embedPages(srcPages); }
       catch(_embErr){
-        // A damaged or locked PDF (RB 2026-10-29): repair it, else rebuild it
+        // A damaged or locked PDF (2026-10-29): repair it, else rebuild it
         // from page images, and say which document it was either way.
         srcPages=(await window.gmiauRescuePdf(doc.file, doc.cleanTitle||doc.rawName, _embErr, setStatus)).getPages();
         embs=await finalDoc.embedPages(srcPages);
@@ -12205,7 +12205,7 @@ async function buildBundle(){
 
     // Auto-download a JSON backup (session + embedded source PDFs + case
     // details) beside the bundle, as Appeal and Application do: all bundles
-    // are equal, and Restore takes this file back (RB 2026-11-29).
+    // are equal, and Restore takes this file back (2026-11-29).
     // Non-blocking, a backup failure never fails the build.
     try{
       const _bkSession=Object.assign(_buildSessionObject(),
@@ -12751,7 +12751,7 @@ section[data-tool="custom"] .gh-sort:focus{outline:none;border-color:var(--accen
     const drawRule   = (yy)       => page.drawLine({ start:{x:margin,y:yy}, end:{x:pageWidth-margin,y:yy}, thickness:.5, color });
 
     {
-      // Several appeal references (RB 2026-12-17): "REF1, REF2" prints as
+      // Several appeal references (2026-12-17): "REF1, REF2" prints as
       // "REF1 & REF2", like the appellants on one line.
       const _refs = courtRef.split(/\s*(?:[,;&]|\band\b)\s*/i).map(r => r.trim()).filter(Boolean);
       const _maxW = pageWidth - 2 * margin;
@@ -12789,7 +12789,7 @@ section[data-tool="custom"] .gh-sort:focus{outline:none;border-color:var(--accen
       ? `${_initialsOf(p)} (A${i+1})`
       : (anonymityRequested ? _initialsOf(p) : p.toUpperCase()));
     if (opts.partyLayout === 'one' && _partyLabels.length > 1) {
-      // All on one line, "A & B" (RB 2026-12-17); a line too wide for the
+      // All on one line, "A & B" (2026-12-17); a line too wide for the
       // page breaks after an "&", never inside a name.
       const _maxW = pageWidth - 2 * margin;
       let _line = '';
@@ -13064,7 +13064,7 @@ function toTitleCase(str){
     // A form number belongs to the acronym: UTIAC1, UTIAC4, IAFT5. The
     // letters-plus-digits rule above only consulted the exact-case list, so a
     // token whose stem sits in the ALL-CAPS list came back as "Utiac1"
-    // (RB 2026-08-28).
+    // (2026-08-28).
     if (m && IFYI_CAPS.ALL_CAPS_WORDS.has(m[1])) return lead + upper + trail;
     if (IFYI_CAPS.ALL_CAPS_WORDS.has(upper)) return lead + upper + trail;
     // An acronym joined to something by an INTERNAL separator. The peel above
@@ -13072,7 +13072,7 @@ function toTitleCase(str){
     // by hand matched ("… [2023] UKUT 1 (IAC)") while the same case taken from
     // a FILENAME did not: `UKUT_1` and `SSHD_v_UKUT` are one \S+ token with the
     // acronym buried inside, nothing reached the caps list, and they came back
-    // "Ukut_1" (RB 2026-08-31, from a case added to the bundle index).
+    // "Ukut_1" (2026-08-31, from a case added to the bundle index).
     // Each piece gets the same rules; the separators are put back untouched.
     if (/[A-Za-z0-9][_\-][A-Za-z0-9]/.test(core)) {
       const cased = core.split(/([_\-]+)/).map((piece, pi) => {
@@ -13113,7 +13113,7 @@ function chkM(y,mo){ return (mo>=1&&mo<=12)?new Date(y,mo-1,1):null; }
 // A filename that says "Decision, dated 15-03-2024" leaves the word "dated"
 // and its comma behind once the date itself is lifted into the date column,
 // so the index read "Decision, Dated" and repeated in prose what the column
-// already showed (RB 2026-08-31). Dropped only where the date HAS been taken:
+// already showed (2026-08-31). Dropped only where the date HAS been taken:
 // a document genuinely called "Undated Note" keeps its word, and "dated" is
 // removed only when it is left dangling at the end or against punctuation.
 function dropDanglingDated(text){
@@ -13126,12 +13126,12 @@ function extractDate(stem){
   // Between day, month and year in a written date: "12 March 2024", "12-Mar-2024",
   // "12th March, 2024", "Sept. 12, 2024". Ordinals are taken whole, so "12th
   // March 2024" is the 12th and not 1 March with "12th" left in the title,
-  // which put the date in the title AND the date column (RB 2026-11-29).
+  // which put the date in the title AND the date column (2026-11-29).
   const W='[\\s\\-_.,]+', ORD='(?:st|nd|rd|th)?';
   const pats=[
     {r:new RegExp(`(\\d{4})(${S})(\\d{1,2})\\2(\\d{1,2})`),  fn:m=>chkD(+m[1],+m[3],+m[4])},
     {r:new RegExp(`(\\d{1,2})(${S})(\\d{1,2})\\2(\\d{4})`),  fn:m=>chkD(+m[4],+m[3],+m[1])},
-    // Two-digit years are GB too: 12/10/24 is 12 October 2024, never 24 October 2012 (RB 2026-09-27).
+    // Two-digit years are GB too: 12/10/24 is 12 October 2024, never 24 October 2012 (2026-09-27).
     {r:new RegExp(`\\b(\\d{2})(${S})(\\d{2})\\2(\\d{2})\\b`),fn:m=>chkD(yy4(+m[4]),+m[3],+m[1])},
     {r:new RegExp(`\\b(\\d{2})(${S})(\\d{2})\\2(\\d{2})\\b`),fn:m=>chkD(yy4(+m[1]),+m[3],+m[4])},
     {r:/\b(\d{4})(\d{2})(\d{2})\b/,fn:m=>{const y=+m[1];return(y>1900&&y<2100)?chkD(y,+m[2],+m[3]):null;}},
@@ -13230,7 +13230,7 @@ function handleFolderPick(files){
 
 async function handleFiles(files){
   // Images become one-page A4 PDFs first, so the filter below and everything
-  // downstream still only ever handle PDFs (RB 2026-08-09).
+  // downstream still only ever handle PDFs (2026-08-09).
   files=await _ifyiImagesToPdfFiles(files,setStatus);
   const pdfs=window.gmiauOrderNumberedFiles(files.filter(f=>f.name.toLowerCase().endsWith('.pdf')));
   if(!pdfs.length) return;
@@ -13685,7 +13685,7 @@ function setStatus(msg,mode='spin'){
   if(mode==='ok')el.classList.add('ok'); if(mode==='err')el.classList.add('err');
   document.getElementById('custom-statusMsg').textContent=msg;
   // Mirror into the Produce bar's progress row: the status bar itself sits
-  // beneath it and is not visible while a build runs (RB 2026-08-28).
+  // beneath it and is not visible while a build runs (2026-08-28).
   if(mode!=='err') window.ifyiProgress?.note?.(msg);
 }
 function clearStatus(){ document.getElementById('custom-status').classList.add('hidden'); }
@@ -13813,7 +13813,7 @@ function addOutlines(pdfDoc,plan,indexTitle){
 
   function mkNode(title,pageIdx){
     const d=PDFDict.withContext(ctx);
-    // Hex, UTF-16 text (RB 2026-10-29): PDFString.of writes the title raw, so an
+    // Hex, UTF-16 text (2026-10-29): PDFString.of writes the title raw, so an
     // unpaired bracket, a backslash or a character past Latin-1 in a file name
     // or a source bookmark corrupted the whole outline.
     d.set(PDFName.of('Title'),PDFLib.PDFHexString.fromText(String(title||'')));
@@ -14112,7 +14112,7 @@ async function buildBundle(){
       let embs;
       try{ await window.gmiauCheckPdf(pdf); embs=await finalDoc.embedPages(srcPages); }
       catch(_embErr){
-        // A damaged or locked PDF (RB 2026-10-29): repair it, else rebuild it
+        // A damaged or locked PDF (2026-10-29): repair it, else rebuild it
         // from page images, and say which document it was either way.
         srcPages=(await window.gmiauRescuePdf(doc.file, doc.cleanTitle||doc.rawName, _embErr, setStatus)).getPages();
         embs=await finalDoc.embedPages(srcPages);
@@ -14208,7 +14208,7 @@ async function buildBundle(){
 
     // Auto-download a JSON backup (session + embedded source PDFs + case
     // details) beside the bundle, as Appeal and Application do: all bundles
-    // are equal, and Restore takes this file back (RB 2026-11-29).
+    // are equal, and Restore takes this file back (2026-11-29).
     // Non-blocking, a backup failure never fails the build.
     try{
       const _bkSession=Object.assign(_buildSessionObject(),
@@ -14524,7 +14524,7 @@ const BUNDLE_TITLE_DEFAULTS = {
   application_fee_waiver:           'FEE WAIVER REQUEST',
   application_flr:                  'FURTHER LEAVE TO REMAIN APPLICATION',
   // Not "…APPLICATION": this is evidence served in support of an existing
-  // matter, so the cover must not call it one (RB 2026-08-07).
+  // matter, so the cover must not call it one (2026-08-07).
   application_further_evidence:     'FURTHER EVIDENCE',
   application_dv:                   'DOMESTIC VIOLENCE APPLICATION',
   application_expert:               'INSTRUCTIONS TO EXPERT',
@@ -14577,7 +14577,7 @@ const IFYI_CONFIG_DEFAULTS = {
   // 'v'   = court house style ("Smith v SSHD"). User picks per house preference.
   partyConjunction: 'AND',
   // Several appellants on the cover: 'lines' = one name per line,
-  // 'one' = "A & B" on one line (RB 2026-12-17).
+  // 'one' = "A & B" on one line (2026-12-17).
   partyLayout: 'lines',
   // Per-bundle-type tramline titles: keys match BUNDLE_TITLE_DEFAULTS.
   // Empty string means "fall back to the default".
@@ -14599,7 +14599,7 @@ const IFYI_CONFIG_DEFAULTS = {
 // The per-case tramline title from Case Details, or '' when unset. Sits above
 // the caseworker's Config-tab default and below a Custom Masthead index title,
 // so a one-off "CONSOLIDATED BUNDLE" needs neither a config edit nor the whole
-// custom masthead switched on (RB 2026-08-28).
+// custom masthead switched on (2026-08-28).
 window.gmiauCaseBundleTitle = function(){
   const o = (typeof window.ifyiBundleOptions === 'function') ? window.ifyiBundleOptions() : null;
   return (o && typeof o.bundleTitle === 'string') ? o.bundleTitle.trim() : '';
@@ -14665,7 +14665,7 @@ window.gmiauSectionHintAliases = {
   'statements':       'Witness Statements',
   'reports':          'Expert Reports',
 };
-// Folder-order prefixes (RB 2026-10-29): "01 Chronology", "A. Statements",
+// Folder-order prefixes (2026-10-29): "01 Chronology", "A. Statements",
 // "B - Reports". The prefix sets the order the folders are read in and is
 // dropped from the section name. Numbers sort before letters; a folder
 // without a prefix keeps its name and goes after the prefixed ones.
@@ -14717,7 +14717,7 @@ window.gmiauOrderFolderFiles = function(files, folderOf, pathOf){
     (rank.get(folderOf(a)) - rank.get(folderOf(b))) || nat(pathOf(a), pathOf(b)));
   return loose.concat(inFolders);
 };
-// Numbered file names (RB 2026-10-29): "01 Refusal.pdf", "02. Statement.pdf",
+// Numbered file names (2026-10-29): "01 Refusal.pdf", "02. Statement.pdf",
 // "10 - Report.pdf". One to three digits, then a space, dot, bracket, dash or
 // underscore. The number sets the order the files arrive in (so a section on
 // Upload order keeps it) and is dropped from the title. Longer numbers are
@@ -14783,7 +14783,7 @@ window.gmiauFormatIndexDate = function(s){
 window.gmiauCollectDroppedPdfs = async function(dt){
   if (!dt) return [];
   const out = [];
-  // PDFs and images alike (RB 2026-08-09): an image becomes a one-page A4 PDF
+  // PDFs and images alike (2026-08-09): an image becomes a one-page A4 PDF
   // at intake, so a dropped folder of scans behaves like a folder of PDFs.
   const isPdf = (f) => f && typeof f.name === 'string' &&
     (f.name.toLowerCase().endsWith('.pdf') || _ifyiIsImageFile(f));
@@ -14864,7 +14864,7 @@ window.gmiauCollectPickedFolderPdfs = function(files){
   const out = [];
   for (const f of (files || [])){
     if (!f || typeof f.name !== 'string') continue;
-    // Images too: they become one-page A4 PDFs at intake (RB 2026-08-09).
+    // Images too: they become one-page A4 PDFs at intake (2026-08-09).
     if (!(f.name.toLowerCase().endsWith('.pdf') || _ifyiIsImageFile(f))) continue;
     const parts = String(f.webkitRelativePath || '').split('/').filter(Boolean);
     if (parts.length >= 3) f.ifyiSectionHint = parts[1];
@@ -14962,7 +14962,7 @@ window.gmiauApplyPdfMetadata = function(pdfDoc, ctx){
     // Keywords: flat grep-friendly list (ref / party / matter type / title /
     // ISO date). Skip empties so blanks don't pad the array. ctx.docDate is the
     // date of the document itself ('' if it has none): a debundled PDF used to be
-    // given today's, which read as the document's own (RB 2026-12-18).
+    // given today's, which read as the document's own (2026-12-18).
     const kw = [ctx.ref, party, ctx.matterLabel, ctx.title]
       .map(s => (s == null ? '' : String(s).trim()))
       .filter(Boolean);
@@ -15729,7 +15729,7 @@ const SUFFIX = IS_OFFLINE ? '-offline' : '';
 // cross-tool exhibit counter so FS-001 in Documents feeds FS-002 into Video
 // and so on (see EVIDENCE-EXPORT-SPEC §3).
 const SHARED_KEY = 'ifyi_bundle_shared_v1';
-// Client material lasts until the tab closes (RB 2026-10-29): sessionStorage,
+// Client material lasts until the tab closes (2026-10-29): sessionStorage,
 // not localStorage. A copy an older build left in localStorage moves across
 // once and is deleted, so nothing is lost mid-case and nothing lingers.
 function _ifyiToSession(k){
@@ -15828,7 +15828,7 @@ const _JR_MATTER_VALID = new Set(['auto', 'general', 'permission_apply', 'permis
 // line or comma-separated on one line. All three stay centred.
 const _JR_PARTYLIST_VALID = new Set(['classic', 'stacked', 'inline']);
 // Word drawn between the parties. 'AND' tribunal style, 'v' court style,
-// 'and' lower case (RB 2026-08-28).
+// 'and' lower case (2026-08-28).
 const _COERCE_CONJ = (v) => (v === 'v' || v === 'and') ? v : 'AND';
 function _coerceAnonymity(v){
   if (v === true) return 'requested';
@@ -15840,7 +15840,7 @@ try {
   const s = JSON.parse(sessionStorage.getItem(SHARED_KEY) || '{}');
   if (s && typeof s === 'object'){
     for (const k of Object.keys(shared)){
-      // matterType is DELIBERATELY not restored (RB 2026-08-07). Every other
+      // matterType is DELIBERATELY not restored (2026-08-07). Every other
       // field here is a setting you want carried between bundles; the matter
       // type is a property of the bundle in front of you, and restoring it
       // meant a session that once built an Application opened every later
@@ -15915,7 +15915,7 @@ function saveShared(){
 // ── Case Details snapshot (bundle manifest) ────────────────────────────
 // A built bundle stamps these into its PDF manifest so Debundle can put the
 // case back as it was built rather than leaving whatever was on screen
-// (RB 2026-09-01). Two keys are deliberately never stamped: the manifest
+// (2026-09-01). Two keys are deliberately never stamped: the manifest
 // travels inside the PDF that gets served, and a password in a served bundle
 // is a password given away. lockEnabled still comes back, and
 // _gmiauMaybeLockBytes no-ops until the passwords are typed again.
@@ -16155,8 +16155,8 @@ if (_draftEl){
   _draftEl.checked = !!shared.draftWatermark;
   _draftEl.addEventListener('change', () => { shared.draftWatermark = _draftEl.checked; saveShared(); });
 }
-// Extra files → index-only copy (RB 2026-11-29). Read at build time. On by
-// default (RB 2026-11-29, same day): the key was renamed from indexOnlyCopy so
+// Extra files → index-only copy (2026-11-29). Read at build time. On by
+// default (2026-11-29, same day): the key was renamed from indexOnlyCopy so
 // the "off" every browser saved under the old name does not hold it off.
 const _idxOnlyEl = document.getElementById('cd-index-only');
 if (_idxOnlyEl){
@@ -16225,7 +16225,7 @@ const mAppealBtn = document.getElementById('matterAppeal');
 const mApplBtn   = document.getElementById('matterApplication');
 const mJRBtn     = document.getElementById('matterJR');
 const mCustomBtn = document.getElementById('matterCustom');
-// Social Media (DYI) left for its own tool (RB 2026-12-18). Saved settings that
+// Social Media (DYI) left for its own tool (2026-12-18). Saved settings that
 // still name it become an ordinary application.
 function _retireDyiMode(){
   if (shared.matterType === 'social_media') shared.matterType = 'application';
@@ -16309,7 +16309,7 @@ function _relocateForCustomMatter(intoCustom){
   if (!refsH2 || !refsGrid || !partsH2 || !partsGrid || !cmFields ||
       !refsAnchor || !partsAnchor) return;
   // The whole Custom masthead card: up under Matter for a Custom matter,
-  // back to its home in More options otherwise (RB 2026-09-26).
+  // back to its home in More options otherwise (2026-09-26).
   const cmBlock  = document.getElementById('cd-custom-masthead-block');
   const cmTop    = document.getElementById('cd-anchor-custom-top');
   const cmHome   = document.getElementById('cd-anchor-custom-masthead');
@@ -16345,9 +16345,9 @@ function _setMatterType(type){
   shared.matterType = t;
   { const _ct = document.getElementById('cd-application-case-type');
     if (_ct && t === 'application') _ct.value = shared.applicationCaseType; }
-  // A new matter type starts from its own default title (RB 2026-09-26).
+  // A new matter type starts from its own default title (2026-09-26).
   if (changed) _cdResetBundleTitle();
-  // Render EVERY time, changed or not. Two faults met here (RB 2026-08-31:
+  // Render EVERY time, changed or not. Two faults met here (2026-08-31:
   // "bundle builders application tab DOESNT show the application types if
   // application is selected i have to click appeal and then application
   // again to see the dropdown menu"):
@@ -16585,7 +16585,7 @@ cdJrDefendantEl.addEventListener('input', () => {
 // Per-case bundle title. Auto-uppercased as you type, matching the Config
 // tab's bundle-title fields, with the caret held in place.
 //
-// The box shows the default title for the current selection (RB 2026-09-26):
+// The box shows the default title for the current selection (2026-09-26):
 // the Config or shipped title for the appeal bundle type, application type or
 // JR bundle, resolved by the same keys the build uses. The default is shown,
 // not stored: shared.bundleTitle holds only a title typed to differ from it,
@@ -17277,7 +17277,7 @@ _applyVisibility();
 })();
 
 // ── Backup / Restore ──
-// Case Summary import was removed 2026-09-24 (RB: too complex for colleagues);
+// Case Summary import was removed 2026-09-24 (too complex for colleagues);
 // case details are typed in, or loaded from a gmiau-case/1 file.
 //   ↓  Backup        → writes gmiau-bundle/1 envelope of every tab.
 //   ↑  Restore       → reads a gmiau-bundle/1 envelope and fans it out.
@@ -17303,7 +17303,7 @@ if (window.pdfjsLib){
 );
 }
 
-// The unbuilt source has no theme. The colours are only in themes/ (RB 2026-12-19).
+// The unbuilt source has no theme. The colours are only in themes/ (2026-12-19).
 if (!window.ifyiTheme) window.ifyiTheme = { apply(){}, cycle(){}, themes: [] };
 // Restore button: ONLY accepts gmiau-bundle/1 envelopes.
 restoreInput.addEventListener('change', async () => {
@@ -17328,7 +17328,7 @@ restoreInput.addEventListener('change', async () => {
     // The backup a BUILD downloads beside the bundle ("… backup.json"): one
     // tab's session with its PDFs under `pdfs`, not the gmiau-bundle/1
     // envelope the Backup button writes. Restore refused it as "not a bundle
-    // backup" (RB 2026-11-29), so it is wrapped as an envelope for its tab.
+    // backup" (2026-11-29), so it is wrapped as an envelope for its tab.
     if (data && !data.schema && typeof data.tool === 'string' && data.pdfs && typeof data.pdfs === 'object'){
       const tab = { appeal:'appeal', applications:'application', application:'application',
                     jr:'jr', custom:'custom' }[data.tool];
@@ -17370,7 +17370,7 @@ restoreInput.addEventListener('change', async () => {
 // bundle options, with no documents, no Config and no passwords. Backup is
 // the whole session and carries every PDF with it; this is the block a
 // caseworker wants to carry to the next bundle, or hand to a colleague
-// picking the case up (RB 2026-09-01). It is the same snapshot the bundle
+// picking the case up (2026-09-01). It is the same snapshot the bundle
 // PDF's manifest stamps, so a bundle and a case-details file say the same
 // thing about the case.
 const caseDetailsInput = document.getElementById('cd-import-file');
@@ -17688,7 +17688,7 @@ async function applyBundleEnvelope(env, sourceName){
     // key for was dropped with no message: an old backup into a new build was
     // fine, a new backup into an older one lost whatever was added in between,
     // silently. A backup that quietly returns less than it was given is the
-    // worst kind (RB 2026-08-30, "Backup needs to restore EVERYTHING").
+    // worst kind (2026-08-30, "Backup needs to restore EVERYTHING").
     const _skipped = [];
     for (const k of Object.keys(env.shared)){
       const v = env.shared[k];
@@ -17891,7 +17891,7 @@ const extractPaneEl = document.getElementById('extract-pane');
 // index section, with that section's exhibits concatenated). Bundles built
 // by the Bundle Builder have a section→document tree, so both levels are
 // available; external bundles fall back to whatever depth the outline has.
-// Several bundles can be dropped at once (RB 2026-12-17): two appeal bundles go
+// Several bundles can be dropped at once (2026-12-17): two appeal bundles go
 // in, and their documents come out as one consolidated set. Each bundle keeps
 // its own bytes and bookmark tree; the table rows say which bundle they came
 // from, and whether they are ticked (unticked rows are left out everywhere).
@@ -18553,9 +18553,9 @@ function _debundleSectionPlan(manifest, useManifest, splitEntries, b){
 // Debundle → builder: split the loaded bundle(s) into their documents (same
 // split as the ZIP path) and REPLACE the target tab with them: the bundles' own
 // sections go in, the tab's existing sections and documents go out, and the
-// case details come back off the manifest (RB 2026-09-01). Lets a colleague
+// case details come back off the manifest (2026-09-01). Lets a colleague
 // drop a finished bundle, fix a document, and rebundle without a ZIP detour.
-// With several bundles (RB 2026-12-17) their sections are merged by name, in
+// With several bundles (2026-12-17) their sections are merged by name, in
 // the order they first appear, each bundle's documents go into the merged
 // sections in turn, and the case details come from the first bundle that has
 // them. Only ticked rows go in.
@@ -18574,7 +18574,7 @@ async function _extractToBuilder(){
     // retyped, unticked and removed. So the split follows the table whenever
     // its rows are documents, and the manifest is matched to each surviving
     // row by page range rather than by position. Before this a manifest put a
-    // removed row straight back (RB 2026-09-01).
+    // removed row straight back (2026-09-01).
     const rowsAreDocs = s.granularity === 'document';
     const merged = [];
     const mergedByKey = new Map();
@@ -18676,7 +18676,7 @@ async function _extractToBuilder(){
     const buildTabs = ['appeal', 'application', 'jr', 'custom'];
     // The bundle says what it is, and that beats whichever tab happens to be
     // open. Targeting the active tab is how a further-submissions bundle came
-    // back out as an appeal bundle (RB 2026-08-28).
+    // back out as an appeal bundle (2026-08-28).
     let tab = null;
     if (caseMeta && typeof window.ifyiApplyBundleCaseMeta === 'function'){
       tab = window.ifyiApplyBundleCaseMeta(caseMeta);
@@ -18893,7 +18893,7 @@ activate(_tabKnown ? _bootInitial : 'case-details');
     // Progress row. It lives INSIDE the Produce bar rather than in a fixed
     // row of its own, because the per-tab .status bar sits at the foot of its
     // section and this bar covers it: on a long build the one place the eye
-    // was already looking said nothing at all (RB 2026-08-28).
+    // was already looking said nothing at all (2026-08-28).
     + '.bb-producebar .bb-prog{display:none;flex-basis:100%;align-items:center;'
     + 'gap:12px;max-width:62rem;margin:2px auto 0}'
     + '.bb-producebar.bb-working .bb-prog{display:flex}'
@@ -18987,8 +18987,8 @@ activate(_tabKnown ? _bootInitial : 'case-details');
       if (!force && now - _pLast < 80) return Promise.resolve();
       _pLast = now;
       // A hidden tab or a covered window gets no animation frames, and the
-      // build then stood still until someone looked at it again (RB
-      // 2026-10-13: stuck at "exhibit 20 of 21"). Whichever comes first.
+      // build then stood still until someone looked at it again 
+      // (2026-10-13: stuck at "exhibit 20 of 21"). Whichever comes first.
       return new Promise(r => {
         let went = false;
         const go = () => { if (!went){ went = true; r(); } };
@@ -19021,7 +19021,7 @@ activate(_tabKnown ? _bootInitial : 'case-details');
     if (typeof fn === 'function') fn(); else msg.textContent = 'Build unavailable for this tab.';
   });
   // Show/hide as the active tool-section changes (class is toggled by activate()).
-  // An action, not a setting (RB 2026-10-29): it sorts the sections when
+  // An action, not a setting (2026-10-29): it sorts the sections when
   // picked, then goes back to its label. Produce builds them as they stand.
   document.getElementById('bb-autosort').addEventListener('change', function(){
     autoSortActive(this.value);
@@ -19076,7 +19076,7 @@ activate(_tabKnown ? _bootInitial : 'case-details');
     if (arr && typeof arr.push === 'function') arr.push(ref);
     else page.node.set(PDFName.of('Annots'), ctx.obj([ref]));
   }
-  // Section 1: each country guidance case once, as a link, no commentary (RB 2026-12-15).
+  // Section 1: each country guidance case once, as a link, no commentary (2026-12-15).
   function cgListEntries(sec){
     const seen = new Set(), list = [];
     orderedEntries(sec).forEach(e => {
@@ -19183,7 +19183,7 @@ activate(_tabKnown ? _bootInitial : 'case-details');
     const dest = idx => ctx.obj([doc.getPage(clamp(idx)).ref, PDFName.of('XYZ'), null, null, null]);
     const mkNode = (title, pageIdx) => {
       const d = PDFDict.withContext(ctx);
-      d.set(PDFName.of('Title'), PDFLib.PDFHexString.fromText(String(title || '')));   // safe for any title (RB 2026-10-29)
+      d.set(PDFName.of('Title'), PDFLib.PDFHexString.fromText(String(title || '')));   // safe for any title (2026-10-29)
       d.set(PDFName.of('Dest'), dest(pageIdx));
       return { d, ref: ctx.register(d), ch: [] };
     };
@@ -19398,7 +19398,7 @@ footer[data-ifyi-footer] p{margin:.35em 0!important;padding:0!important;
 </style><footer data-ifyi-footer>
   <p>Free and open source &middot; Safe, secure and offline</p>
 <p><button type="button" data-ifyi-wipe style="font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:999px;padding:4px 14px;cursor:pointer">Remove all data from this device</button></p><script data-ifyi-wipe-js>/* ifyi-wipe:start */
-/* "Remove all data from this device" (RB 2026-10-29). One handler for every
+/* "Remove all data from this device" (2026-10-29). One handler for every
  * [data-ifyi-wipe] button: the site footer carries one on every page, the
  * offline copies one in the header. It empties localStorage, sessionStorage,
  * IndexedDB and the offline cache for this origin, then reloads. The site
@@ -19463,7 +19463,7 @@ header:not(.ifyi-topbar):not(:has(button:not(#theme-toggle):not([hidden]), input
 <script data-ifyi-cs-share>
 (function(){
   var KEY = 'ifyi_case_summary_shared';
-  // Until the tab closes only (RB 2026-10-29). A copy an older build saved
+  // Until the tab closes only (2026-10-29). A copy an older build saved
   // for good is moved into this tab and deleted.
   try { var _old = localStorage.getItem(KEY);
         if (_old !== null){ if (sessionStorage.getItem(KEY) === null) sessionStorage.setItem(KEY, _old);
@@ -19579,7 +19579,7 @@ header:not(.ifyi-topbar):not(:has(button:not(#theme-toggle):not([hidden]), input
     var p = document.createElement('p');
     p.id = 'ifyi-clear-client';
     // Danger zone at the FOOT of the pane, right-aligned, clear of the form
-    // (RB 2026-07-26: the top-left placement was in the way).
+    // (2026-07-26: the top-left placement was in the way).
     p.style.cssText = 'margin:26px 0 6px;padding-top:14px;text-align:right;' +
       'border-top:1px solid var(--border,#345)';
     var b = document.createElement('button');

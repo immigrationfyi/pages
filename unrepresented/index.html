@@ -13,7 +13,6 @@ try{var L=localStorage;
   if(L.getItem('ifyi_hide_config_tab')==null) L.setItem('ifyi_hide_config_tab','0');
 }catch(e){}
 </script>
-<link rel="me" href="https://social.lol/@ryanbestford">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
@@ -388,7 +387,7 @@ a.card:hover .go{filter:brightness(1.08)}
 
 /* hidden must actually hide: .sec's display rule outranks the attribute. */
 #pinned-sec[hidden],#pinned-cards[hidden]{display:none}
-/* The two doors match the intro box's width (RB 2026-07-26). */
+/* The two doors match the intro box's width (2026-07-26). */
 .cards.doors{grid-template-columns:repeat(2,minmax(0,1fr))}
 /* Footer sits at the FOOT of the viewport on short pages. */
 footer{border-top:1px solid var(--border);margin-top:auto;padding:22px 20px 44px;
@@ -526,10 +525,10 @@ footer p{margin:.35em 0}
   var el = document.querySelector('.ifyi-intro');
   if(!el) return;
   // Three keys, not nine. The unrepresented door's index acknowledgement and
-  // its first tool acknowledgement are each kept once (RB 2026-07-26), so
+  // its first tool acknowledgement are each kept once (2026-07-26), so
   // opening a second tool does not ask again; the professional door carries
   // its own wording and its own key, asked once across /lawyer/, the samples
-  // page and the install page (RB 2026-08-28).
+  // page and the install page (2026-08-28).
   var slug = el.getAttribute('data-slug'), show = false;
   var K = slug === 'unrepresented' ? 'ifyi_disclaimer_index'
         : slug === 'lawyer'        ? 'ifyi_disclaimer_pro'
@@ -564,7 +563,7 @@ footer p{margin:.35em 0}
 <footer>
   <p>Free and open source &middot; Safe, secure and offline</p>
 <p><button type="button" data-ifyi-wipe style="font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:999px;padding:4px 14px;cursor:pointer">Remove all data from this device</button></p><script data-ifyi-wipe-js>/* ifyi-wipe:start */
-/* "Remove all data from this device" (RB 2026-10-29). One handler for every
+/* "Remove all data from this device" (2026-10-29). One handler for every
  * [data-ifyi-wipe] button: the site footer carries one on every page, the
  * offline copies one in the header. It empties localStorage, sessionStorage,
  * IndexedDB and the offline cache for this origin, then reloads. The site

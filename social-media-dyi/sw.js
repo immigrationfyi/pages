@@ -1,5 +1,5 @@
 // Offline worker for immigration.fyi. The first visit precaches the
-// tool's own assets, so it works offline from then on (RB 2026-07-26); fetches
+// tool's own assets, so it works offline from then on (2026-07-26); fetches
 // stay network-first, so an updated tool is never masked by a stale copy.
 const C = 'ifyi-social-media-dyi-v1';
 const PRECACHE = ['./', 'index.html', 'manifest.webmanifest', 'favicon.ico',

@@ -1941,7 +1941,7 @@ header .sister-tool:hover{color:var(--accent)}
 
 .tabbar{display:flex;gap:0;padding:0 22px;background:var(--surface);
         border-bottom:1px solid var(--border);flex:0 0 auto;overflow-x:auto}
-/* Framework: no emoji in the chrome (RB 2026-07-26). The tab builder emits
+/* Framework: no emoji in the chrome (2026-07-26). The tab builder emits
    <span class="tab-icon">📖</span> from JS, so the glyphs are hidden here
    rather than rewriting script strings. */
 .tabbar .tab-icon{display:none}
@@ -3287,7 +3287,7 @@ label{
 [data-tool="whatsapp"] .status-text{ font-size: 0.75rem; color: var(--muted); margin-bottom: 4px; }
 /* === /Instant Messages tab CSS ======================================== */
 /* Case Details: advanced settings sit in a collapsed "More options" section
-   so the tab shows only what most cases need (RB 2026-09-24). */
+   so the tab shows only what most cases need (2026-09-24). */
 .cd-more{border:1px solid var(--border);border-radius:6px;padding:.7em 1em}
 .cd-more>summary{cursor:pointer;font-weight:700;color:var(--accent);font-size:.93em;
   letter-spacing:.05em;text-transform:uppercase}
@@ -3319,7 +3319,7 @@ label{
   border-radius:6px!important;background:none!important}
 .ifyi-topbar a.ifyi-brand svg{display:block!important;width:26px!important;height:26px!important;margin:0!important;
   padding:0!important;border:0!important;border-radius:0!important;background:none!important}
-/* The chevron was invisible but still 36px wide (RB 2026-10-26): all:revert
+/* The chevron was invisible but still 36px wide (2026-10-26): all:revert
    wiped its shapes' geometry (width, height, rx and d are CSS properties too),
    hence :not(svg *) above, and its fill and stroke, which reference theme
    variables an attribute can't hold, so they are set here. */
@@ -3331,7 +3331,7 @@ label{
   color:var(--dim)!important;font:600 1.02rem/1.3 var(--font-sans,Arial,Helvetica,sans-serif)!important;
   white-space:nowrap!important}
 .ifyi-topbar .ifyi-toolname::before{content:"·";margin-right:14px;color:var(--muted)}
-/* One dropdown in the Tools idiom, pills retired (RB 2026-07-26: the row of
+/* One dropdown in the Tools idiom, pills retired (2026-07-26: the row of
    three read as mess). The ACTIVE page wears the house square inside it. */
 .ifyi-topbar .ifyi-sisters{position:relative!important;display:inline-block!important;
   margin:0 0 0 14px!important;padding:0!important;background:none!important}
@@ -3384,12 +3384,12 @@ label{
 .ifyi-topbar .ifyi-tools>div a{display:block!important;margin:0!important;padding:6px 8px!important;background:none!important;border:0!important;border-radius:6px!important;text-decoration:none!important;color:var(--text)!important;font:400 13px/1.3 var(--font-sans,Arial,Helvetica,sans-serif)!important}
 .ifyi-topbar .ifyi-tools>div a:hover{background:var(--accent-dim)!important}
 .ifyi-topbar .ifyi-tools>div b{display:block!important;margin:0!important;padding:6px 8px!important;color:var(--dim)!important;background:var(--surf2)!important;border-radius:6px!important;font:600 13px/1.3 var(--font-sans,Arial,Helvetica,sans-serif)!important}
-/* Phones: the bar wraps rather than running off the screen (RB 2026-10-21,
+/* Phones: the bar wraps rather than running off the screen (2026-10-21,
    Bundle Builder's Tools button sat 82px past the edge). The spacer keeps the
    buttons on the right of whichever line they land on.
    Full width whatever the body's padding (the theme pads body .5rem on phones,
    which inset the bar), and the tool glyph alone, so Tools and Translate stay
-   on the brand's line (RB 2026-10-26: Translate had dropped to a second row). */
+   on the brand's line (2026-10-26: Translate had dropped to a second row). */
 @media (max-width:560px){
   .ifyi-topbar{flex-wrap:wrap!important;gap:8px 10px!important;padding:10px 12px!important;
     width:100vw!important;margin:0 calc(50% - 50vw)!important}
@@ -3914,7 +3914,7 @@ code,kbd,samp{color:var(--text)!important}
  </div><!-- /evf-protection -->
 
  
- <!-- Masthead + OE-Style live in Case Details (RB 2026-07-26): they are
+ <!-- Masthead + OE-Style live in Case Details (2026-07-26): they are
  case facts, not per-generation options. Ids unchanged, so the
  existing wiring holds. The OE-Style label lost a joke YouTube link
  that had no place in a casework tool. -->
@@ -4986,7 +4986,7 @@ const IFYI_CONFIG_DEFAULTS = {
   // Rules drawn in the TABLE layout: 'grid' (every cell boxed, the default),
   // 'horizontal' (row rules, no column dividers) or 'outline' (table border
   // and header rule, nothing between rows). Shared One File key, same as
-  // Bundle Builder's (RB 2026-08-28).
+  // Bundle Builder's (2026-08-28).
   indexTableRules: 'grid',
   // PDF body font for output bundles. Promoted from per-browser
   // localStorage to the One File 2026-05-09: house style, syncs
@@ -5328,7 +5328,7 @@ const SUFFIX = IS_OFFLINE ? '-offline' : '';
 // cross-tool exhibit counter so FS-001 in Documents feeds FS-002 into Video
 // and so on (see EVIDENCE-EXPORT-SPEC §3).
 const SHARED_KEY = 'ifyi_evidence_shared_v3';
-// Client material lasts until the tab closes (RB 2026-10-29): sessionStorage,
+// Client material lasts until the tab closes (2026-10-29): sessionStorage,
 // not localStorage. A copy an older build left in localStorage moves across
 // once and is deleted, so nothing is lost mid-case and nothing lingers.
 function _ifyiToSession(k){
@@ -5388,7 +5388,7 @@ function _resolveMasthead({ isJR, isUT } = {}){
 // passes through to refPrefix when truthy. isJR / isUT classify the
 // matter; jrAdmin gates the Administrative Court branch. Phase B,
 // extracted 2026-05-03.
-// Simple exhibit label (RB 2026-10-14): "FS-003  Title" across the top of
+// Simple exhibit label (2026-10-14): "FS-003  Title" across the top of
 // an exhibit page with a rule under it, in place of the masthead and
 // tramlines. `stamp` is for a page that already has content (a document's
 // first page): the label sits in the top margin on a white band. Returns the
@@ -5426,7 +5426,7 @@ function _drawExhibitLabelPdfLib(page, fR, fB, displayId, title, opts){
   return ruleY - 8 * MM;
 }
 
-// Photo annotations (RB 2026-10-14): numbered labels for people, boxes,
+// Photo annotations (2026-10-14): numbered labels for people, boxes,
 // circles, arrows and highlighter, stored on the exhibit in 0-1 coordinates
 // from the photo's top-left, so the editor canvas and the PDF draw the same
 // marks at any size. Sizes scale with the photo's shorter side.
@@ -5995,7 +5995,7 @@ window.gmiauApplyPdfMetadata = function(pdfDoc, ctx){
       .filter(Boolean);
     // ctx.docDate is the date of the document itself ('' if it has none): a PDF
     // split out of a bundle used to be given today's, which read as the
-    // document's own (RB 2026-12-18). Same rule as Bundle Builder's.
+    // document's own (2026-12-18). Same rule as Bundle Builder's.
     if (ctx.docDate === undefined) kw.push(now.toISOString().slice(0, 10));
     else if (ctx.docDate) kw.push(String(ctx.docDate));
     if (kw.length) pdfDoc.setKeywords(kw);
@@ -6255,7 +6255,7 @@ gmiauEvidence.drawCoverPage = function(pdf, page, fonts, payload, displayId){
   if (displayId && sh.exhibit_label){
     y = _drawExhibitLabelPdfLib(page, fontReg, fontBold, displayId, ex.title || '');
   } else if (sh.masthead === 'tramlines'){
-    // Tramlines masthead (RB 2026-07-26): no court header, the document title
+    // Tramlines masthead (2026-07-26): no court header, the document title
     // sits between the tramlines at the top.
     y = drawTramline(y, tramline);
   } else if (sh.masthead === 'none'){
@@ -6635,7 +6635,7 @@ _applyVisibility();
 })();
 
 // ── Backup / Restore ──
-// Case Summary import was removed 2026-09-24 (RB: too complex for colleagues).
+// Case Summary import was removed 2026-09-24 (too complex for colleagues).
 //   ↓  Backup        → writes gmiau-evidence/3 envelope of every loaded tab.
 //   ↑  Restore       → reads a gmiau-evidence/N envelope (v1..v3) and fans it out.
 const restoreInput     = document.getElementById('restore-file');
@@ -6650,7 +6650,7 @@ function setImportStatus(kind, msg){
   importStatusEl.textContent = msg;
 }
 
-// The unbuilt source has no theme. The colours are only in themes/ (RB 2026-12-19).
+// The unbuilt source has no theme. The colours are only in themes/ (2026-12-19).
 if (!window.ifyiTheme) window.ifyiTheme = { apply(){}, cycle(){}, themes: [] };
 // Restore button: ONLY accepts gmiau-evidence/N envelopes (v1..v3 all load \u2014
 // the old `\/1` regex rejected the tool's own v2 backups, fixed 2026-07-22).
@@ -7014,8 +7014,8 @@ function _evBuildScaffold(){
         </div>
         <!-- masthead selector moved to Case Details (2026-07-26) -->
       </div>
-      <!-- Everything that changes the Evidence File, in one place (RB
-           2026-10-14). The groups are moved in from Case Details and Settings
+      <!-- Everything that changes the Evidence File, in one place 
+           (2026-10-14). The groups are moved in from Case Details and Settings
            when the page is built, so their ids and wiring are unchanged. -->
       <details class="ev-card ev-opts" id="ev-file-options">
         <summary>Evidence File options<span class="ev-opts-hint">header, exhibit label, index, document protection</span></summary>
@@ -7046,8 +7046,8 @@ function _evBuildScaffold(){
         <button onclick="masterSort('reverse')" title="Reverse the current order">Reverse</button>
       </div>
       <div id="ev-rows"></div>
-      <!-- Fixed produce bar, the bundle-builder / country pattern (RB
-           2026-07-26). It lives inside the Evidence pane, so it shows exactly
+      <!-- Fixed produce bar, the bundle-builder / country pattern 
+           (2026-07-26). It lives inside the Evidence pane, so it shows exactly
            when Generate makes sense and hides with the pane. -->
       <style>
         .exhibits-actions{position:fixed;left:0;right:0;bottom:0;z-index:60;
@@ -7209,7 +7209,7 @@ function _evRenderRows(){
   }).join('');
 }
 
-// ── Photo annotation editor (RB 2026-10-14) ──────────────────────────────
+// ── Photo annotation editor (2026-10-14) ──────────────────────────────
 function _annCount(e){
   const a = e && e.payload && e.payload.exhibit && e.payload.exhibit.annotations;
   return Array.isArray(a) ? a.length : 0;
@@ -7395,7 +7395,7 @@ async function _evImageToDataURL(file){
   return canvas.toDataURL('image/jpeg', 0.9);
 }
 
-// ── Undated documents (RB 2026-11-29) ────────────────────────────────
+// ── Undated documents (2026-11-29) ────────────────────────────────
 // "Undated" is a date option in its own right, not a blank: the index prints
 // it in the date column, the manifest carries it through Debundle, and the
 // chronological sorts sink it to the end with the blanks (sortDate stays
@@ -7475,7 +7475,7 @@ window.ifyiOeEnabled = function(){
     } else if((m = /(\d{4})[-_.](\d{1,2})[-_.](\d{1,2})\s*$/.exec(s)) ||
               (m = /(\d{1,2})[-_.\/](\d{1,2})[-_.\/](\d{4})\s*$/.exec(s))){
       // A trailing numeric date, "Letter 2026-11-24" or "Letter 24.11.2026",
-      // is the document date too; it used to stay in the title (RB 2026-11-29).
+      // is the document date too; it used to stay in the title (2026-11-29).
       // A LEADING ISO date is still the filing prefix, stripped in step 1.
       const iso = m[1].length === 4;
       const y = +(iso ? m[1] : m[3]), mo = +m[2], d = +(iso ? m[3] : m[1]);
@@ -7530,7 +7530,7 @@ function _evExtractDate(stem){
   // Between day, month and year in a written date: "12 March 2024", "12-Mar-2024",
   // "12th March, 2024", "Sept. 12, 2024". Ordinals are taken whole, so "12th
   // March 2024" is the 12th, not 1 March with "12th" left in the title
-  // (RB 2026-11-29, same rule as the Bundle Builder).
+  // (2026-11-29, same rule as the Bundle Builder).
   const W='[\\s\\-_.,]+', ORD='(?:st|nd|rd|th)?';
   const pats=[
     {r:new RegExp(`(\\d{4})(${S})(\\d{1,2})\\2(\\d{1,2})`),  fn:m=>_evChkD(+m[1],+m[3],+m[4])},
@@ -7552,7 +7552,7 @@ function _evExtractDate(stem){
     const clean=stem.replace(m[0],'').replace(/\(\s*\)|\[\s*\]/g,' ').replace(/[-_\u2013]/g,' ').replace(/\s+/g,' ').trim();
     return {cleanTitle:clean,sortDate:dt,displayDate:_evFmtLong(dt)};
   }
-  // "GP letter undated" → title "GP letter", date "Undated" (RB 2026-11-29).
+  // "GP letter undated" → title "GP letter", date "Undated" (2026-11-29).
   const _u = window.ifyiUndatedSplit ? window.ifyiUndatedSplit(stem) : null;
   if(_u !== null) return {cleanTitle:_u.replace(/[-_\u2013]/g,' ').replace(/\s+/g,' ').trim(),sortDate:null,displayDate:window.IFYI_UNDATED};
   return {cleanTitle:stem.replace(/[-_\u2013]/g,' ').replace(/\s+/g,' ').trim(),sortDate:null,displayDate:null};
@@ -7816,7 +7816,7 @@ window.masterSort = (key) => {
   } else if (key === 'added'){
     masterExhibits.sort((a, b) => String(a.addedAt || '').localeCompare(String(b.addedAt || '')));
   } else if (key === 'chrono' || key === 'chrono-rev'){
-    // By the evidence's own date (RB 2026-10-14). Undated exhibits keep
+    // By the evidence's own date (2026-10-14). Undated exhibits keep
     // their order at the end either way.
     const dir = key === 'chrono' ? 1 : -1;
     const t = new Map(masterExhibits.map(e => [e, _evEntryTime(e)]));
@@ -8243,7 +8243,7 @@ function _payloadWithCurrentIdentity(entry){
     shared: Object.assign({}, originalShared, {
       masthead: _mh === 'none' ? 'none' : '',
       // Simple exhibit label in place of the masthead on exhibit pages
-      // (RB 2026-10-14). The front page keeps its masthead.
+      // (2026-10-14). The front page keeps its masthead.
       exhibit_label: shared.exhibitLabel === true,
       matter_type: _mt,
       case_ref:    shared.gmiau      || originalShared.case_ref    || '',
@@ -8302,7 +8302,7 @@ window.generateMaster = async (mode) => {
   if (!masterExhibits.length) return;
   if (mode === 'individual'){
     // The same pages as the Evidence File and the ZIP (_bytesFor), one
-    // download each. RB 2026-10-14: the tools' own generateFromMaster
+    // download each. 2026-10-14: the tools' own generateFromMaster
     // paths predate the one-page shell (the documents one looks for field
     // ids that no longer exist), so every PDF exhibit failed and was
     // reported as "tool not yet wired".
@@ -8355,7 +8355,7 @@ function _layoutEvidenceIndex(rows, firstY, fontReg, fontBold){
   const idColW = 62, pageColW = 40, gap = 10, childIndent = 18;
   // Gutter kept clear to the right of the description column, so a label that
   // fills its column never reads as one string with the page number. Same
-  // 14pt as Bundle Builder's index (RB 2026-08-28).
+  // 14pt as Bundle Builder's index (2026-08-28).
   const GUT = 14;
   const baseLabelW = usableW - idColW - pageColW - gap * 2 - GUT;
   const size = 11, lineH = 15, rowGap = 6, bottom = 25 * MM;
@@ -8372,7 +8372,7 @@ function _layoutEvidenceIndex(rows, firstY, fontReg, fontBold){
     const push = () => { lines.push(line); line = ''; };
     for (let w of String(text || '').trim().split(/\s+/).filter(Boolean)){
       // A single word wider than the column is hard-broken rather than left
-      // to run off the right margin, as in Bundle Builder (RB 2026-08-28).
+      // to run off the right margin, as in Bundle Builder (2026-08-28).
       while (fontReg.widthOfTextAtSize(w, size) > labelW){
         let cut = 1;
         while (cut < w.length && fontReg.widthOfTextAtSize(w.slice(0, cut + 1), size) <= labelW) cut++;
@@ -8601,7 +8601,7 @@ window.generateEvidenceFile = async () => {
 };
 
 // ── Exhibits for Bundle Builder ─────────────────────────────────────────
-// RB 2026-09-26: the exhibits with no front page and no index, to go into
+// 2026-09-26: the exhibits with no front page and no index, to go into
 // the evidence section of a bundle built in Bundle Builder, which makes the
 // index. One PDF per exhibit, the same pages the Evidence File uses (cover
 // sheet + content, via _bytesFor), named "FS-001 Bank statement.pdf" with the
@@ -9900,7 +9900,7 @@ function formatEvidenceDate(input){
   const str = String(input).trim();
   if (!str) return '';
   // "Undated" is a date option of its own; "u", "n.d." or "no date" typed in
-  // the date box all print as "Undated" (RB 2026-11-29).
+  // the date box all print as "Undated" (2026-11-29).
   if (/^(?:undated|u|n\/?d|n\.d\.?|no date|not dated)$/i.test(str)) return 'Undated';
   const mdt = str.match(/^(.+?)[,T\s]+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)\s*$/i);
   const datePart = mdt ? mdt[1].trim() : str;
@@ -10514,7 +10514,7 @@ function formatEvidenceDate(input){
   const str = String(input).trim();
   if (!str) return '';
   // "Undated" is a date option of its own; "u", "n.d." or "no date" typed in
-  // the date box all print as "Undated" (RB 2026-11-29).
+  // the date box all print as "Undated" (2026-11-29).
   if (/^(?:undated|u|n\/?d|n\.d\.?|no date|not dated)$/i.test(str)) return 'Undated';
   const mdt = str.match(/^(.+?)[,T\s]+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)\s*$/i);
   const datePart = mdt ? mdt[1].trim() : str;
@@ -11825,7 +11825,7 @@ async function _buildPhotographsDoc({ photos, identity, footerText, tramlineOver
     const tramlineLabel = (tramlineOverride || ex.num || '').toString().toUpperCase();
 
     if (identity.simpleLabel){
-      // The photo fills the page under a one-line label (RB 2026-10-14).
+      // The photo fills the page under a one-line label (2026-10-14).
       y = _drawExhibitLabelPdfLib(page, fontReg, fontBold, tramlineOverride || ex.num || '', ex.title || '');
     } else if (mastheadNone){
       y = drawTramline(y, tramlineLabel);
@@ -12342,7 +12342,7 @@ function _waEsc(s){
 }
 
 // The three layouts. Bubbles and List are pictures of pages the browser
-// draws; Plain text is written into the PDF as real text (RB 2026-10-13: a
+// draws; Plain text is written into the PDF as real text (2026-10-13: a
 // 5 MB export, 5,966 picture pages, crashed the tab).
 function _waLayout(v){ return v === 'list' ? 'list' : (v === 'plain' ? 'plain' : 'bubbles'); }
 // What the PDF's own fonts can print: Latin text and common punctuation.
@@ -14889,7 +14889,7 @@ window.tools = window.tools || {};
 <!-- Progress row. Same show / set / done API and the same data-ifyi-prog
  marker as Bundle Builder's, which is also what build-www.py looks for
  before injecting its own: the marker keeps the published page from
- stacking a second bar on top of this one (RB 2026-08-28). Fixed to the
+ stacking a second bar on top of this one (2026-08-28). Fixed to the
  foot of the window because this tool has no action bar to host it. -->
 <div class="ifyi-prog" id="ifyi-prog" hidden>
  <div class="ifyi-prog-in">
@@ -14961,8 +14961,8 @@ window.ifyiProgress = (function(){
       if (!force && now - last < 80) return Promise.resolve();
       last = now;
       // A hidden tab or a covered window gets no animation frames, and the
-      // build then stood still until someone looked at it again (RB
-      // 2026-10-13: stuck at "exhibit 20 of 21"). Whichever comes first.
+      // build then stood still until someone looked at it again 
+      // (2026-10-13: stuck at "exhibit 20 of 21"). Whichever comes first.
       return new Promise(r => {
         let went = false;
         const go = () => { if (!went){ went = true; r(); } };
@@ -15108,7 +15108,7 @@ footer[data-ifyi-footer] p{margin:.35em 0!important;padding:0!important;
 </style><footer data-ifyi-footer>
   <p>Free and open source &middot; Safe, secure and offline</p>
 <p><button type="button" data-ifyi-wipe style="font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:999px;padding:4px 14px;cursor:pointer">Remove all data from this device</button></p><script data-ifyi-wipe-js>/* ifyi-wipe:start */
-/* "Remove all data from this device" (RB 2026-10-29). One handler for every
+/* "Remove all data from this device" (2026-10-29). One handler for every
  * [data-ifyi-wipe] button: the site footer carries one on every page, the
  * offline copies one in the header. It empties localStorage, sessionStorage,
  * IndexedDB and the offline cache for this origin, then reloads. The site
@@ -15173,7 +15173,7 @@ header:not(.ifyi-topbar):not(:has(button:not(#theme-toggle):not([hidden]), input
 <script data-ifyi-cs-share>
 (function(){
   var KEY = 'ifyi_case_summary_shared';
-  // Until the tab closes only (RB 2026-10-29). A copy an older build saved
+  // Until the tab closes only (2026-10-29). A copy an older build saved
   // for good is moved into this tab and deleted.
   try { var _old = localStorage.getItem(KEY);
         if (_old !== null){ if (sessionStorage.getItem(KEY) === null) sessionStorage.setItem(KEY, _old);
@@ -15289,7 +15289,7 @@ header:not(.ifyi-topbar):not(:has(button:not(#theme-toggle):not([hidden]), input
     var p = document.createElement('p');
     p.id = 'ifyi-clear-client';
     // Danger zone at the FOOT of the pane, right-aligned, clear of the form
-    // (RB 2026-07-26: the top-left placement was in the way).
+    // (2026-07-26: the top-left placement was in the way).
     p.style.cssText = 'margin:26px 0 6px;padding-top:14px;text-align:right;' +
       'border-top:1px solid var(--border,#345)';
     var b = document.createElement('button');
