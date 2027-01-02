@@ -462,21 +462,22 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
  .warn{background:#fdecea;border:1px solid #f0b4ac;color:#8a1f12;border-radius:9px;padding:.6rem .8rem;font-size:.85rem;margin:.6rem 0}
  .warn a{color:#8a1f12;text-decoration:underline}
  footer{max-width:50rem;margin:0 auto 3rem;padding:0 1rem;color:var(--mut);font-size:.78rem}
-</style><style data-ifyi-shell>
+</style><meta name="version" content="v270102">
+<style data-ifyi-shell>
 .ifyi-topbar,.ifyi-topbar *:not(svg *){all:revert!important;box-sizing:border-box!important}
 .ifyi-topbar{display:flex!important;align-items:center!important;gap:14px!important;margin:0!important;padding:12px 20px!important;
   position:sticky!important;top:0!important;z-index:900!important;width:100%!important;
   background:var(--surf2)!important;color:var(--text)!important;
   border:0!important;border-bottom:1px solid var(--border)!important;
-  font:400 17px/1.55 Arial,Helvetica,sans-serif!important;
+  font:400 17px/1.55 var(--font-sans,Arial,Helvetica,sans-serif)!important;
   letter-spacing:normal!important;text-transform:none!important;text-align:left!important}
 .ifyi-topbar a.ifyi-brand{display:flex!important;align-items:center!important;gap:10px!important;margin:0!important;padding:0!important;
   color:var(--text)!important;background:none!important;border:0!important;text-decoration:none!important;
-  font:700 1.02rem/1.3 Arial,Helvetica,sans-serif!important}
+  font:700 1.02rem/1.3 var(--font-sans,Arial,Helvetica,sans-serif)!important}
 .ifyi-topbar .ifyi-backbtn{display:inline-block!important;margin:0 0 0 -4px!important;
   padding:4px 6px!important;background:transparent!important;color:var(--muted)!important;
   border:0!important;border-radius:6px!important;
-  font:400 1.05rem/1 Arial,Helvetica,sans-serif!important;cursor:pointer!important;
+  font:400 1.05rem/1 var(--font-sans,Arial,Helvetica,sans-serif)!important;cursor:pointer!important;
   width:auto!important;height:auto!important;box-shadow:none!important}
 .ifyi-topbar .ifyi-backbtn:hover{background:var(--accent-dim)!important;color:var(--text)!important}
 .ifyi-topbar .ifyi-backbtn[hidden]{display:none!important}
@@ -494,7 +495,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   stroke-width:7px!important;stroke-linecap:round!important;stroke-linejoin:round!important}
 .ifyi-topbar .ifyi-toolname{display:inline-block!important;margin:0!important;
   padding:0!important;background:none!important;border:0!important;
-  color:var(--dim)!important;font:600 1.02rem/1.3 Arial,Helvetica,sans-serif!important;
+  color:var(--dim)!important;font:600 1.02rem/1.3 var(--font-sans,Arial,Helvetica,sans-serif)!important;
   white-space:nowrap!important}
 .ifyi-topbar .ifyi-toolname::before{content:"·";margin-right:14px;color:var(--muted)}
 /* One dropdown in the Tools idiom, pills retired (RB 2026-07-26: the row of
@@ -515,7 +516,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 .ifyi-topbar .ifyi-sisters>div a{display:block!important;margin:0!important;
   padding:8px 11px!important;background:none!important;border:0!important;
   border-radius:7px!important;text-decoration:none!important;color:var(--text)!important;
-  font:400 .85rem/1.2 Arial,Helvetica,sans-serif!important}
+  font:400 .85rem/1.2 var(--font-sans,Arial,Helvetica,sans-serif)!important}
 .ifyi-topbar .ifyi-sisters>div a:hover{background:var(--accent-dim)!important}
 .ifyi-topbar .ifyi-sisters>div a.on{font-weight:600!important}
 .ifyi-topbar .ifyi-sisters>div a.on::before{content:"■";margin-right:7px;
@@ -525,7 +526,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 .ifyi-topbar .ifyi-tr>button,.ifyi-topbar .ifyi-tr>a{display:inline-block!important;margin:0!important;padding:7px 15px!important;text-decoration:none!important;
   background:transparent!important;color:var(--text)!important;
   border:1px solid var(--border)!important;border-radius:999px!important;
-  font:600 .85rem/1.2 Arial,Helvetica,sans-serif!important;
+  font:600 .85rem/1.2 var(--font-sans,Arial,Helvetica,sans-serif)!important;
   letter-spacing:normal!important;text-transform:none!important;cursor:pointer!important;box-shadow:none!important;
   min-width:0!important;min-height:0!important;width:auto!important;height:auto!important}
 .ifyi-topbar .ifyi-tr>button:hover,.ifyi-topbar .ifyi-tr>a:hover{background:var(--accent-dim)!important;border-color:var(--accent)!important}
@@ -537,19 +538,19 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 .ifyi-topbar .ifyi-tr.open>div{display:block!important}
 .ifyi-topbar .ifyi-tr>div a{display:block!important;margin:0!important;padding:9px 11px!important;
   background:none!important;border:0!important;border-radius:7px!important;text-decoration:none!important;color:var(--text)!important;
-  font:400 13px/1.2 Arial,Helvetica,sans-serif!important}
+  font:400 13px/1.2 var(--font-sans,Arial,Helvetica,sans-serif)!important}
 .ifyi-topbar .ifyi-tr>div a:hover{background:var(--accent-dim)!important}
 .ifyi-topbar .ifyi-tools{position:relative!important;display:block!important;margin:0!important;padding:0!important;background:none!important}
-.ifyi-topbar .ifyi-tools>button{display:inline-block!important;margin:0!important;padding:7px 15px!important;background:transparent!important;color:var(--text)!important;border:1px solid var(--border)!important;border-radius:999px!important;font:600 .85rem/1.2 Arial,Helvetica,sans-serif!important;letter-spacing:normal!important;text-transform:none!important;cursor:pointer!important;box-shadow:none!important;width:auto!important;height:auto!important}
+.ifyi-topbar .ifyi-tools>button{display:inline-block!important;margin:0!important;padding:7px 15px!important;background:transparent!important;color:var(--text)!important;border:1px solid var(--border)!important;border-radius:999px!important;font:600 .85rem/1.2 var(--font-sans,Arial,Helvetica,sans-serif)!important;letter-spacing:normal!important;text-transform:none!important;cursor:pointer!important;box-shadow:none!important;width:auto!important;height:auto!important}
 .ifyi-topbar .ifyi-tools>button:hover{background:var(--accent-dim)!important;border-color:var(--accent)!important}
 .ifyi-topbar .ifyi-tools>div{position:absolute!important;right:0!important;left:auto!important;top:calc(100% + 8px)!important;display:none!important;gap:6px!important;margin:0!important;padding:10px!important;max-height:70vh!important;max-width:min(92vw,520px)!important;overflow:auto!important;background:var(--surf)!important;color:var(--text)!important;border:1px solid var(--border)!important;border-radius:10px!important;box-shadow:0 6px 22px rgba(0,0,0,.25)!important;z-index:950!important}
 .ifyi-topbar .ifyi-tools.open>div{display:flex!important;flex-wrap:wrap!important}
 .ifyi-topbar .ifyi-tools>div>div{flex:1 1 220px!important;min-width:200px!important}
 .ifyi-topbar .ifyi-tools>div p{margin:0 0 4px!important;padding:0!important}
-.ifyi-topbar .ifyi-tools>div a.ifyi-door{display:block!important;padding:6px 8px!important;color:var(--dim)!important;font:600 11px/1.2 Arial,Helvetica,sans-serif!important;text-transform:uppercase!important;letter-spacing:.06em!important;text-decoration:none!important;border-radius:0!important;border-bottom:1px solid var(--border)!important;background:none!important}
-.ifyi-topbar .ifyi-tools>div a{display:block!important;margin:0!important;padding:6px 8px!important;background:none!important;border:0!important;border-radius:6px!important;text-decoration:none!important;color:var(--text)!important;font:400 13px/1.3 Arial,Helvetica,sans-serif!important}
+.ifyi-topbar .ifyi-tools>div a.ifyi-door{display:block!important;padding:6px 8px!important;color:var(--dim)!important;font:600 11px/1.2 var(--font-sans,Arial,Helvetica,sans-serif)!important;text-transform:uppercase!important;letter-spacing:.06em!important;text-decoration:none!important;border-radius:0!important;border-bottom:1px solid var(--border)!important;background:none!important}
+.ifyi-topbar .ifyi-tools>div a{display:block!important;margin:0!important;padding:6px 8px!important;background:none!important;border:0!important;border-radius:6px!important;text-decoration:none!important;color:var(--text)!important;font:400 13px/1.3 var(--font-sans,Arial,Helvetica,sans-serif)!important}
 .ifyi-topbar .ifyi-tools>div a:hover{background:var(--accent-dim)!important}
-.ifyi-topbar .ifyi-tools>div b{display:block!important;margin:0!important;padding:6px 8px!important;color:var(--dim)!important;background:var(--surf2)!important;border-radius:6px!important;font:600 13px/1.3 Arial,Helvetica,sans-serif!important}
+.ifyi-topbar .ifyi-tools>div b{display:block!important;margin:0!important;padding:6px 8px!important;color:var(--dim)!important;background:var(--surf2)!important;border-radius:6px!important;font:600 13px/1.3 var(--font-sans,Arial,Helvetica,sans-serif)!important}
 /* Phones: the bar wraps rather than running off the screen (RB 2026-10-21,
    Bundle Builder's Tools button sat 82px past the edge). The spacer keeps the
    buttons on the right of whichever line they land on.
@@ -570,15 +571,26 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 </style>
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml"><link rel="icon" href="favicon.ico" sizes="any"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0D2D40"><script data-ifyi-sw>if("serviceWorker" in navigator)addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})});</script><style data-ifyi-unify>/* Generated by ifyi-theme/build.py — do not edit by hand. */
 
+/* Fonts and sizes, the same in every theme */
+:root {
+  --font-sans: Arial, Helvetica, sans-serif;
+  --font-serif: 'Times New Roman', Times, serif;
+  --size-text: 20px;
+  --size-title: 22px;
+  --size-heading: 18px;
+  --size-subheading: 16px;
+  --size-small-heading: 15px;
+}
+
 /* Default theme (dark-preferred): ifyi-dark */
 :root {
   --bg: #0d2d40;
   --surf: #112e42;
-  --surf2: #17496a;
-  --surf3: #1e5a80;
+  --surf2: #23496a;
+  --surf3: #2e5f8a;
   --surface: #112e42;
-  --surface2: #17496a;
-  --surface3: #1e5a80;
+  --surface2: #23496a;
+  --surface3: #2e5f8a;
   --panel: #0e3550;
   --border: rgba(139,208,38,.18);
   --border2: rgba(139,208,38,.28);
@@ -630,18 +642,18 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   --panel: #eef4e6;
   --border: #b4cca0;
   --border2: #c8dab4;
-  --accent: #17496a;
+  --accent: #23496a;
   --accent2: #8bd026;
-  --accent-hover: #1d5f8a;
-  --accent-dim: rgba(23,73,106,.08);
-  --accent-bg: rgba(23,73,106,.05);
-  --text: #17496a;
+  --accent-hover: #2e5f8a;
+  --accent-dim: rgba(35,73,106,.08);
+  --accent-bg: rgba(35,73,106,.05);
+  --text: #23496a;
   --dim: #3d6855;
   --muted: #3d6855;
   --faint: #7a9a7a;
   --text-muted: #3d6855;
   --text-faint: #7a9a7a;
-  --link: #17496a;
+  --link: #23496a;
   --cyan: #8bd026;
   --highlight: #b4df63;
   --green: #4a6200;
@@ -655,10 +667,10 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   --red-bg: rgba(181,28,28,.1);
   --warn-bg: rgba(197,106,0,.1);
   --accent-btn-text: #ffffff;
-  --go-bg: #17496a;
+  --go-bg: #23496a;
   --go-color: #ffffff;
   --surface1: #e8f0e0;
-  --fg: #17496a;
+  --fg: #23496a;
   --border1: #b4cca0;
   --btn-border: #8bd026;
   --section-tint: rgba(180,223,99,.18);
@@ -670,11 +682,11 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 body.theme-ifyi-dark {
   --bg: #0d2d40;
   --surf: #112e42;
-  --surf2: #17496a;
-  --surf3: #1e5a80;
+  --surf2: #23496a;
+  --surf3: #2e5f8a;
   --surface: #112e42;
-  --surface2: #17496a;
-  --surface3: #1e5a80;
+  --surface2: #23496a;
+  --surface3: #2e5f8a;
   --panel: #0e3550;
   --border: rgba(139,208,38,.18);
   --border2: rgba(139,208,38,.28);
@@ -725,18 +737,18 @@ body.theme-ifyi-light {
   --panel: #eef4e6;
   --border: #b4cca0;
   --border2: #c8dab4;
-  --accent: #17496a;
+  --accent: #23496a;
   --accent2: #8bd026;
-  --accent-hover: #1d5f8a;
-  --accent-dim: rgba(23,73,106,.08);
-  --accent-bg: rgba(23,73,106,.05);
-  --text: #17496a;
+  --accent-hover: #2e5f8a;
+  --accent-dim: rgba(35,73,106,.08);
+  --accent-bg: rgba(35,73,106,.05);
+  --text: #23496a;
   --dim: #3d6855;
   --muted: #3d6855;
   --faint: #7a9a7a;
   --text-muted: #3d6855;
   --text-faint: #7a9a7a;
-  --link: #17496a;
+  --link: #23496a;
   --cyan: #8bd026;
   --highlight: #b4df63;
   --green: #4a6200;
@@ -750,10 +762,10 @@ body.theme-ifyi-light {
   --red-bg: rgba(181,28,28,.1);
   --warn-bg: rgba(197,106,0,.1);
   --accent-btn-text: #ffffff;
-  --go-bg: #17496a;
+  --go-bg: #23496a;
   --go-color: #ffffff;
   --surface1: #e8f0e0;
-  --fg: #17496a;
+  --fg: #23496a;
   --border1: #b4cca0;
   --btn-border: #8bd026;
   --section-tint: rgba(180,223,99,.18);
@@ -770,23 +782,23 @@ table { max-width: 100%; }
   pre { overflow-x: auto; }
 }
 
-:root,body{--font:var(--app-font);--faint:var(--muted);--accent-hover:var(--accent2);--danger:var(--red);--success:var(--green);--green-bg:var(--surf2);--red-bg:var(--surf2);--card:var(--surf);--ink:var(--text);--line:var(--border);--mut:var(--dim);--lime:var(--accent);--lime-d:var(--accent2);--fg:var(--text);--panel:var(--surf);--surface:var(--surf);--surface1:var(--surf);--surface2:var(--surf2);--surface3:var(--surf3);--border1:var(--border);--btn-border:var(--border);--btn-fg:var(--accent-btn-text);--text-muted:var(--dim);--text-faint:var(--muted);--link:var(--accent);--cyan:var(--accent2);--go-bg:var(--accent);--go-color:var(--accent-btn-text);--highlight:var(--accent-bg);--section-tint:var(--surf2);--status-bg:var(--surf2);--warn-bg:var(--surf2);--warning:var(--warn);--error:var(--red);--drop-hover-bg:var(--surf2);--drop-loaded-bg:var(--surf2);--sec-hdr-bg:var(--surf2);--tab-on-bg:var(--surf2);--tab-on-bd:var(--accent);--app-font-size:20px;}
-body{font-family:var(--app-font,Arial,Helvetica,sans-serif)!important;font-size:var(--app-font-size)!important}
-
-:root,body{--app-font:Arial,Helvetica,sans-serif!important;--app-font-size:20px!important}
+:root,body{--font:var(--app-font);--faint:var(--muted);--accent-hover:var(--accent2);--danger:var(--red);--success:var(--green);--green-bg:var(--surf2);--red-bg:var(--surf2);--card:var(--surf);--ink:var(--text);--line:var(--border);--mut:var(--dim);--lime:var(--accent);--lime-d:var(--accent2);--fg:var(--text);--panel:var(--surf);--surface:var(--surf);--surface1:var(--surf);--surface2:var(--surf2);--surface3:var(--surf3);--border1:var(--border);--btn-border:var(--border);--btn-fg:var(--accent-btn-text);--text-muted:var(--dim);--text-faint:var(--muted);--link:var(--accent);--cyan:var(--accent2);--go-bg:var(--accent);--go-color:var(--accent-btn-text);--highlight:var(--accent-bg);--section-tint:var(--surf2);--status-bg:var(--surf2);--warn-bg:var(--surf2);--warning:var(--warn);--error:var(--red);--drop-hover-bg:var(--surf2);--drop-loaded-bg:var(--surf2);--sec-hdr-bg:var(--surf2);--tab-on-bg:var(--surf2);--tab-on-bd:var(--accent);}
+:root,body{--app-font:var(--font-sans)!important;--app-font-size:var(--size-text)!important}
+body{background:var(--bg)!important;color:var(--text)!important;
+  font-family:var(--app-font)!important;font-size:var(--app-font-size)!important}
+h1,h2,h3,h4,h5,h6{color:var(--text)!important;font-family:var(--app-font)!important;
+  font-weight:600!important;letter-spacing:normal!important}
+h1{font-size:var(--size-title)!important}h2{font-size:var(--size-heading)!important}h3{font-size:var(--size-subheading)!important}
+h4,h5,h6{font-size:var(--size-small-heading)!important}
+code,pre,kbd,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace!important}
+/* The logo's green on a pale background cannot be read. */
+code,kbd,samp{color:var(--text)!important}
 /* Settings is gone, along with the sister-tool links the Tools menu
    replaces. Guide and Config are NOT forced here: their flags live in
    the One Config File and are settable in the Config tab. */
 #tab-btn-settings,#tab-settings,#settings-pane,#settings-panel,
 .tabbar .tab[data-id="settings"],
 .sister-tool,#index-link{display:none!important}
-body{background:var(--bg)!important;color:var(--text)!important;
-  font-family:var(--app-font)!important;font-size:var(--app-font-size)!important}
-h1,h2,h3,h4,h5,h6{color:var(--text)!important;font-family:var(--app-font)!important;
-  font-weight:600!important;letter-spacing:normal!important}
-h1{font-size:22px!important}h2{font-size:18px!important}h3{font-size:16px!important}
-h4,h5,h6{font-size:15px!important}
-code,pre,kbd,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace!important}
 </style><script data-ifyi-unify>/* Generated by ifyi-theme/build.py — do not edit by hand. */
 (function(global){
   const THEMES = [
@@ -889,12 +901,12 @@ code,pre,kbd,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospa
 .ifyi-band{display:block!important;width:auto!important;margin:0 0 22px!important;
   padding:24px 26px!important;background:var(--surf)!important;color:var(--text)!important;
   border:1px solid var(--border)!important;border-radius:14px!important;
-  font:400 16px/1.55 Arial,Helvetica,sans-serif!important;text-align:left!important}
+  font:400 16px/1.55 var(--font-sans,Arial,Helvetica,sans-serif)!important;text-align:left!important}
 .ifyi-band h1{margin:0 0 .35em!important;padding:0!important;border:0!important;
-  font:700 1.5rem/1.25 Arial,Helvetica,sans-serif!important;color:var(--text)!important;
+  font:700 1.5rem/1.25 var(--font-sans,Arial,Helvetica,sans-serif)!important;color:var(--text)!important;
   text-transform:none!important;letter-spacing:normal!important}
 .ifyi-band p{margin:.4em 0 0!important;padding:0!important;color:var(--dim)!important;
-  font:400 1rem/1.6 Arial,Helvetica,sans-serif!important}
+  font:400 1rem/1.6 var(--font-sans,Arial,Helvetica,sans-serif)!important}
 .ifyi-band p.priv{display:inline-block!important;margin-top:14px!important;
   padding:5px 13px!important;background:var(--accent-dim)!important;
   border:1px solid var(--border)!important;border-radius:999px!important;
@@ -954,14 +966,11 @@ footer[data-ifyi-footer]{display:block!important;justify-content:normal!importan
   background:transparent!important;border:0!important;
   border-top:1px solid var(--border)!important;
   text-align:center!important;color:var(--muted)!important;
-  font:400 .82rem/1.55 Arial,Helvetica,sans-serif!important}
+  font:400 .82rem/1.55 var(--font-sans,Arial,Helvetica,sans-serif)!important}
 footer[data-ifyi-footer] p{margin:.35em 0!important;padding:0!important;
   color:var(--muted)!important;font-size:.82rem!important;max-width:none!important}
 </style><footer data-ifyi-footer>
-  <p>Not affiliated with HM Courts &amp; Tribunals Service or the Home Office.</p>
-  <p>Nothing here is legal advice. These are general tools to help you prepare
-     your own case. Where you can, get advice from a regulated adviser.</p>
-  <p>Free and open source &middot; Hosted in the EU by Codeberg &middot; <a rel="me" href="https://social.lol/@ryanbestford">Mastodon</a></p>
+  <p>Free and open source &middot; Safe, secure and offline</p>
 <p><button type="button" data-ifyi-wipe style="font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:999px;padding:4px 14px;cursor:pointer">Remove all data from this device</button></p><script data-ifyi-wipe-js>/* ifyi-wipe:start */
 /* "Remove all data from this device" (RB 2026-10-29). One handler for every
  * [data-ifyi-wipe] button: the site footer carries one on every page, the
@@ -1006,7 +1015,7 @@ footer[data-ifyi-footer] p{margin:.35em 0!important;padding:0!important;
   });
 })();
 /* ifyi-wipe:end */</script>
-</footer>
+<p>v270102</p></footer>
 
 <script>
 "use strict";
@@ -1433,7 +1442,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',function(){navig
 .ifyi-intro{position:fixed!important;inset:0!important;z-index:9000!important;
   display:flex!important;align-items:center!important;justify-content:center!important;
   padding:20px!important;margin:0!important;background:rgba(0,0,0,.55)!important;
-  font:400 16px/1.55 Arial,Helvetica,sans-serif!important}
+  font:400 16px/1.55 var(--font-sans,Arial,Helvetica,sans-serif)!important}
 .ifyi-intro[hidden]{display:none!important}
 .ifyi-intro>div{max-width:34rem!important;width:100%!important;max-height:86vh!important;
   overflow:auto!important;margin:0!important;padding:26px 28px!important;
@@ -1441,17 +1450,17 @@ if('serviceWorker' in navigator){window.addEventListener('load',function(){navig
   border:1px solid var(--border)!important;border-radius:14px!important;
   box-shadow:0 18px 50px rgba(0,0,0,.4)!important;text-align:left!important}
 .ifyi-intro h2{margin:0 0 .5em!important;padding:0!important;border:0!important;
-  font:700 1.35rem/1.3 Arial,Helvetica,sans-serif!important;color:var(--text)!important;
+  font:700 1.35rem/1.3 var(--font-sans,Arial,Helvetica,sans-serif)!important;color:var(--text)!important;
   text-transform:none!important;letter-spacing:normal!important}
 .ifyi-intro p{margin:0 0 .8em!important;padding:0!important;color:var(--dim)!important;
-  font:400 .98rem/1.6 Arial,Helvetica,sans-serif!important}
+  font:400 .98rem/1.6 var(--font-sans,Arial,Helvetica,sans-serif)!important}
 .ifyi-intro p.priv{display:block!important;margin:0!important;padding:10px 13px!important;
   background:var(--accent-dim)!important;border:1px solid var(--border)!important;
   border-radius:10px!important;color:var(--text)!important;font-size:.9rem!important}
 .ifyi-intro button{display:inline-block!important;margin:20px 0 0!important;
   padding:10px 22px!important;background:var(--accent)!important;
   color:var(--accent-btn-text)!important;border:0!important;border-radius:999px!important;
-  font:600 .95rem/1.2 Arial,Helvetica,sans-serif!important;cursor:pointer!important;
+  font:600 .95rem/1.2 var(--font-sans,Arial,Helvetica,sans-serif)!important;cursor:pointer!important;
   width:auto!important;height:auto!important;text-transform:none!important}
 .ifyi-intro button:hover{filter:brightness(1.08)!important}
 @media print{.ifyi-intro{display:none!important}}
@@ -1500,7 +1509,7 @@ if('serviceWorker' in navigator){window.addEventListener('load',function(){navig
   z-index:8500!important;margin:0!important;padding:10px 18px!important;
   background:var(--surf)!important;border-top:1px solid var(--border)!important;
   box-shadow:0 -6px 20px rgba(0,0,0,.22)!important;
-  font:600 .88rem/1.3 Arial,Helvetica,sans-serif!important;color:var(--text)!important}
+  font:600 .88rem/1.3 var(--font-sans,Arial,Helvetica,sans-serif)!important;color:var(--text)!important}
 .ifyi-prog[hidden]{display:none!important}
 .ifyi-prog .ifyi-prog-in{display:flex!important;align-items:center!important;gap:14px!important;
   max-width:62rem!important;margin:0 auto!important;padding:0!important}
